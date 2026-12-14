@@ -16,7 +16,7 @@ void Cart::add(const MenuItem& item, int quantity, const std::string& note) {
         history_.push_back(Step{i, quantity, false});
         return;
     }
-    lines_.push_back(CartLine{item.code, item.name, item.price, quantity, note});
+    lines_.push_back(CartLine{item.code, item.name, item.price, quantity, note, item.category});
     history_.push_back(Step{lines_.size() - 1, quantity, true});
 }
 

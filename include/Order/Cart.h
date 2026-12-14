@@ -20,6 +20,7 @@ struct CartLine {
     int unitPrice = 0;  ///< The dish's price when it was added.
     int quantity = 0;   ///< 1..Cart::kMaxQuantity.
     std::string note;   ///< For the kitchen, like "no cilantro"; may be empty.
+    std::string category;  ///< Menu category at the time of ordering.
     /// @return unitPrice * quantity.
     int subtotal() const { return unitPrice * quantity; }
 };

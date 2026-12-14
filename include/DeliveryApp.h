@@ -13,7 +13,7 @@
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
-    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, Spin };
+    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
     DeliveryApp(const DeliveryApp&) = delete;
@@ -76,6 +76,7 @@ private:
     Panel helpScreen_;
     Panel historyScreen_;
     Panel historyDetailScreen_;
+    Panel grandTotalScreen_;
     Panel spinScreen_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;

@@ -37,6 +37,7 @@ public:
         heading(out, "Order history");
         ui::row(out, "101A01             View items of a past order by its order ID");
         ui::row(out, "n / p / b          Next / previous page / go back");
+        ui::row(out, "grand total         View total spending and item breakdown");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Owner command");
         ui::row(out, "update ID FEE RATING   Change a delivery fee and rating (0 to 50)");
@@ -143,6 +144,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
 
     historyDetailScreen_.addComponent(
         std::make_unique<HistoryDetailPanel>(selectedHistoryOrder_, feedback_, color_));
+    grandTotalScreen_.addComponent(std::make_unique<GrandTotalPanel>(history_, feedback_, color_));
     spinScreen_.addComponent(std::make_unique<SpinView>(*this, color_));
 }
 
@@ -210,6 +212,7 @@ void DeliveryApp::render(std::ostream& out) const {
         case Page::Qr: renderPhoneMenu(out); break;
         case Page::History: historyScreen_.render(out); break;
         case Page::HistoryDetail: historyDetailScreen_.render(out); break;
+        case Page::GrandTotal: grandTotalScreen_.render(out); break;
         case Page::Spin: spinScreen_.render(out); break;
     }
 }

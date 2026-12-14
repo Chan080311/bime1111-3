@@ -5,7 +5,10 @@
 #include "Util/TextWidth.h"
 
 #include <algorithm>
+#include <iomanip>
+#include <map>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -89,7 +92,7 @@ HistoryPanel::HistoryPanel(const OrderHistory& history, int pageSize, const Feed
     addComponent(std::make_unique<CommandBar>(feedback, color,
         std::initializer_list<std::string_view>{
             "Order ID (e.g. 101A01)  View order    n / p  Pages    show 8  Page size",
-            "b  Back    help  Commands    q  Quit"
+            "grand total  Spending summary    b  Back    help  Commands    q  Quit"
         }, "History > "));
 }
 
@@ -117,4 +120,57 @@ HistoryDetailPanel::HistoryDetailPanel(const OrderRecord& record, const Feedback
         std::initializer_list<std::string_view>{
             "Press Enter or type b to return to history.    help  Commands    q  Quit"
         }, "History > "));
+}
+
+namespace {
+
+class GrandTotalView : public Renderable {
+public:
+    GrandTotalView(const OrderHistory& history, bool color) : history_(history), color_(color) {}
+
+    void render(std::ostream& out) const override {
+        std::map<std::string, int> categorySpending;
+        int totalSpent = 0;
+        int deliveryFees = 0;
+        for (const auto& order : history_.newestFirst()) {
+            totalSpent += order.total;
+            deliveryFees += order.deliveryFee;
+            for (const auto& line : order.lines) {
+                const std::string category = line.category.empty() ? "Uncategorized" : line.category;
+                categorySpending[category] += line.subtotal();
+            }
+        }
+
+        ui::rule(out, ui::Rule::Middle);
+        ui::row(out, ui::amountRow("Total spent", ui::formatPrice(totalSpent), ui::kContentWidth, color_));
+        ui::rule(out, ui::Rule::Middle);
+        ui::row(out, ui::styled("Spending by category", ui::Style::Bold, color_));
+        if (history_.empty()) ui::row(out, "No completed orders yet.");
+        auto amountAndShare = [totalSpent](int amount) {
+            std::ostringstream value;
+            value << ui::formatPrice(amount) << "  (" << std::fixed << std::setprecision(1)
+                  << (totalSpent == 0 ? 0.0 : 100.0 * amount / totalSpent) << "%)";
+            return value.str();
+        };
+        for (const auto& entry : categorySpending) {
+            ui::row(out, ui::amountRow(ui::clip(entry.first, ui::kContentWidth - 24),
+                                       amountAndShare(entry.second), ui::kContentWidth, color_));
+        }
+        ui::row(out, ui::amountRow("Delivery fee", amountAndShare(deliveryFees), ui::kContentWidth, color_));
+        ui::rule(out, ui::Rule::Bottom);
+    }
+
+private:
+    const OrderHistory& history_;
+    bool color_;
+};
+
+}  // namespace
+
+GrandTotalPanel::GrandTotalPanel(const OrderHistory& history, const Feedback& feedback, bool color) {
+    addComponent(std::make_unique<Title>("Grand Total", color));
+    addComponent(std::make_unique<GrandTotalView>(history, color));
+    addComponent(std::make_unique<CommandBar>(feedback, color,
+        std::initializer_list<std::string_view>{"Press Enter or type b to return to history."},
+        "Grand total > "));
 }

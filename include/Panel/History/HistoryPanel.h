@@ -57,4 +57,10 @@ public:
     HistoryDetailPanel(const OrderRecord& record, const Feedback& feedback, bool color);
 };
 
+/// Shows lifetime spending totals and spending grouped by restaurant item.
+class GrandTotalPanel : public Panel {
+public:
+    GrandTotalPanel(const OrderHistory& history, const Feedback& feedback, bool color);
+};
+
 #endif

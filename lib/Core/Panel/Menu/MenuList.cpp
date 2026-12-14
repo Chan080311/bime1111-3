@@ -77,11 +77,9 @@ std::vector<std::vector<std::string>> MenuList::pages() const {
     int itemsOnPage = 0;
     std::string currentCategory;
     bool hasCategory = false;
-
     for (const auto& item : menu_.items()) {
         const std::string category = item.category.empty() ? "Items" : item.category;
         const bool newCategory = !hasCategory || category != currentCategory;
-
         if (itemsOnPage >= pageSize_) {
             result.emplace_back();
             itemsOnPage = 0;

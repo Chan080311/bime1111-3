@@ -14,7 +14,7 @@
  */
 struct MenuItem {
     std::string code;               ///< Letters then digits, like A1 or BB12; stored in upper case.
-    std::string category;           ///< Shown as a group heading, like "Rice".
+    std::string category;           ///< Displayed category heading and reporting group, like "Rice".
     std::string name;               ///< Not empty; may be in any language (UTF-8).
     int price = 0;                  ///< In dollars, >= 0.
     bool soldOut = false;           ///< Sold-out dishes are shown but cannot be ordered.

@@ -160,6 +160,13 @@ bool Kiosk::handle(const std::string& line) {
                 }
             } else app_.setMessage("Use start, budget 100, veg, or b.", Style::Error);
         }
+    } else if (app_.page() == DeliveryApp::Page::GrandTotal) {
+        if (command.empty() || (single && command == "b")) {
+            app_.showPage(DeliveryApp::Page::History);
+            app_.setMessage("");
+        } else {
+            app_.setMessage("Press Enter or type b to return to history.", Style::Warning);
+        }
     } else if (single && (command == "help" || command == "?")) {
         beforeHelp_ = app_.page();
         app_.showPage(DeliveryApp::Page::Help);
@@ -364,6 +371,15 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
     std::string command, arg, extra;
     input >> command;
     const bool single = !(input >> arg);
+    if (command == "grand" && arg == "total") {
+        if (input >> extra) {
+            app_.setMessage("Enter grand total to view spending summary.", Style::Error);
+        } else {
+            app_.showPage(DeliveryApp::Page::GrandTotal);
+            app_.setMessage("");
+        }
+        return;
+    }
     if (single && command == "b") {
         app_.showPage(beforeHistory_);
         app_.setMessage(beforeHistory_ == DeliveryApp::Page::Menu ? "Back to menu." : "Back to restaurants.");
