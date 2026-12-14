@@ -22,6 +22,7 @@ struct OrderRecord {
     Restaurant restaurant{0, "", 0, 0};
     std::vector<CartLine> lines;
     int total = 0;
+    int deliveryFee = 0;
 
     /// @return Total number of portions across all lines in this order.
     int itemCount() const;

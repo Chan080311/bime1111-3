@@ -168,11 +168,12 @@ void DeliveryApp::setMessage(std::string message, ui::Style style) {
 void DeliveryApp::checkout() {
     const Restaurant restaurant = session_.restaurant();
     std::vector<CartLine> lines = session_.cart().lines();
-    const int total = session_.cart().total();
+    const int deliveryFee = restaurant.deliveryFee;
+    const int total = session_.cart().total() + deliveryFee;
     const int number = session_.placeOrder();
     const std::string code = makeOrderCode(restaurant.id, number);
-    history_.add(OrderRecord{number, code, restaurant, lines, total});
-    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code};
+    history_.add(OrderRecord{number, code, restaurant, lines, total, deliveryFee});
+    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee};
     showPage(Page::Receipt);
 }
 

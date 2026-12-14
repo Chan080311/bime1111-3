@@ -47,6 +47,7 @@ struct Receipt {
     int total = 0;
     int number = 0;
     std::string code;
+    int deliveryFee = 0;
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.

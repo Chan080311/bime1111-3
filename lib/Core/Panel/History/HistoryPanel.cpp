@@ -104,6 +104,8 @@ void HistoryDetailView::render(std::ostream& out) const {
     ui::rule(out, ui::Rule::Middle);
     for (const auto& row : orderRows(record_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
+    ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(record_.deliveryFee), ui::kContentWidth, color_));
+    ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(record_.total), ui::kContentWidth, color_));
     ui::rule(out, ui::Rule::Bottom);
 }
