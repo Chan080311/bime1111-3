@@ -137,6 +137,11 @@ TEST(ScreenTest, ColoredScreensKeepExactWidthsWithChineseText) {
 
     app.checkout();
     expectWidths(render(app));
+    app.showPage(DeliveryApp::Page::History);
+    expectWidths(render(app));
+    ASSERT_TRUE(app.openHistoryOrder("107A01"));
+    app.showPage(DeliveryApp::Page::HistoryDetail);
+    expectWidths(render(app));
     app.showPage(DeliveryApp::Page::Help);
     expectWidths(render(app));
 }

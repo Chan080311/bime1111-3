@@ -41,11 +41,7 @@ std::vector<std::string> itemRows(const MenuItem& item, bool color) {
     return rows;
 }
 
-std::string amountRow(std::string_view label, std::string_view amount, int width, bool color) {
-    const int gap = width - text::displayWidth(label) - text::displayWidth(amount);
-    return std::string(label) + std::string(static_cast<std::size_t>(gap), ' ') +
-           ui::styled(amount, ui::Style::Bold, color);
-}
+}  // namespace
 
 std::vector<std::string> orderRows(const std::vector<CartLine>& lines, int width, bool color) {
     std::vector<std::string> rows;
@@ -55,7 +51,7 @@ std::vector<std::string> orderRows(const std::vector<CartLine>& lines, int width
         const int nameWidth = width - text::displayWidth(prefix) - text::displayWidth(amount) - 2;
         const auto name = ui::wrap(line.name, nameWidth);
         const std::string indent(static_cast<std::size_t>(text::displayWidth(prefix)), ' ');
-        rows.push_back(amountRow(prefix + name.front(), amount, width, color));
+        rows.push_back(ui::amountRow(prefix + name.front(), amount, width, color));
         for (std::size_t i = 1; i < name.size(); ++i) rows.push_back(indent + name[i]);
         if (!line.note.empty()) {
             for (const auto& note : ui::wrap("Note: " + line.note, width - 2))
@@ -65,27 +61,43 @@ std::vector<std::string> orderRows(const std::vector<CartLine>& lines, int width
     return rows;
 }
 
-}  // namespace
+void MenuList::setPageSize(int pageSize) {
+    if (pageSize < 1 || pageSize > 8) throw std::invalid_argument("Page size must be 1..8");
+    pageSize_ = pageSize;
+    firstPage();
+}
 
 std::vector<std::vector<std::string>> MenuList::pages() const {
     std::vector<std::vector<std::string>> result(1);
-    if (menu_.empty()) result.back().push_back("This restaurant has no menu yet.");
-    for (const auto& category : menu_.categories()) {
-        const auto heading = ui::styled(ui::clip(category.empty() ? "Items" : category,
-                                                 kMenuContentWidth), ui::Style::Bold, color_);
-        bool needsHeading = true;
-        for (const auto& item : menu_.items()) {
-            if (item.category != category) continue;
-            auto rows = itemRows(item, color_);
-            if (result.back().size() + rows.size() + (needsHeading ? 1 : 0) > kMenuRows) {
-                result.emplace_back();
-                needsHeading = true;
-            }
-            auto& page = result.back();
-            if (needsHeading) page.push_back(heading);
-            for (auto& row : rows) page.push_back(std::move(row));
-            needsHeading = false;
+    if (menu_.empty()) {
+        result.back().push_back("This restaurant has no menu yet.");
+        return result;
+    }
+
+    int itemsOnPage = 0;
+    std::string currentCategory;
+    bool hasCategory = false;
+
+    for (const auto& item : menu_.items()) {
+        const std::string category = item.category.empty() ? "Items" : item.category;
+        const bool newCategory = !hasCategory || category != currentCategory;
+
+        if (itemsOnPage >= pageSize_) {
+            result.emplace_back();
+            itemsOnPage = 0;
+            hasCategory = false;
         }
+
+        const bool needsHeading = !hasCategory || newCategory;
+        auto rows = itemRows(item, color_);
+        auto& page = result.back();
+        if (needsHeading) {
+            page.push_back(ui::styled(ui::clip(category, kMenuContentWidth), ui::Style::Bold, color_));
+            currentCategory = category;
+            hasCategory = true;
+        }
+        for (auto& row : rows) page.push_back(std::move(row));
+        ++itemsOnPage;
     }
     return result;
 }
@@ -115,10 +127,10 @@ void MenuList::render(std::ostream& out) const {
 
 void CartView::render(std::ostream& out) const {
     const int count = cart_.itemCount();
-    out << amountRow(ui::styled("Your cart", ui::Style::Bold, color_),
+    out << ui::amountRow(ui::styled("Your cart", ui::Style::Bold, color_),
                      std::to_string(count) + (count == 1 ? " item" : " items"), kCartContentWidth, color_)
         << '\n';
-    out << amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << "\n\n";
+    out << ui::amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << "\n\n";
     if (cart_.empty()) out << ui::styled("Your cart is empty.", ui::Style::Dim, color_) << '\n';
     for (const auto& row : orderRows(cart_.lines(), kCartContentWidth, color_)) out << row << '\n';
 }
@@ -126,12 +138,14 @@ void CartView::render(std::ostream& out) const {
 void ReceiptView::render(std::ostream& out) const {
     std::string order = std::to_string(receipt_.number);
     if (order.size() < 3) order.insert(0, 3 - order.size(), '0');
+    std::string heading = "Order #" + order;
+    if (!receipt_.code.empty()) heading += std::string(ui::kDot) + receipt_.code;
     ui::rule(out, ui::Rule::Middle);
-    ui::row(out, ui::styled("Order #" + order, ui::Style::Bold, color_));
+    ui::row(out, ui::styled(heading, ui::Style::Bold, color_));
     ui::row(out, "Thank you for ordering!");
     ui::rule(out, ui::Rule::Middle);
     for (const auto& row : orderRows(receipt_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
-    ui::row(out, amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
+    ui::row(out, ui::amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
     ui::rule(out, ui::Rule::Bottom);
 }

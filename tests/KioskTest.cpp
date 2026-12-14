@@ -50,6 +50,24 @@ TEST_F(KioskTest, NavigatesFiltersAndOpensABareIdHiddenByTheFilter) {
     EXPECT_EQ(loadedIds, (std::vector<int>{101}));
 }
 
+TEST_F(KioskTest, ShowCommandChangesRestaurantAndMenuPageSizes) {
+    ASSERT_TRUE(kiosk.handle("show 2"));
+    EXPECT_EQ(app.pageSize(), 2);
+    EXPECT_EQ(app.table().getPageSize(), 2);
+    EXPECT_EQ(app.table().getCurrentPage(), 1);
+    EXPECT_EQ(kiosk.message(), "Showing 2 items per page.");
+
+    ASSERT_TRUE(kiosk.handle("open 101"));
+    ASSERT_TRUE(kiosk.handle("show 3"));
+    EXPECT_EQ(app.menuList().getPageSize(), 3);
+    EXPECT_EQ(app.pageSize(), 3);
+
+    for (const auto* bad : {"show 0", "show 9", "show -1", "show 2 extra", "show"}) {
+        ASSERT_TRUE(kiosk.handle(bad));
+        EXPECT_EQ(app.pageSize(), 3);
+    }
+}
+
 TEST_F(KioskTest, AcceptsStarRatingsAndLegacyIntegersAndRejectsInvalidInput) {
     ASSERT_TRUE(kiosk.handle("n"));
     ASSERT_TRUE(kiosk.handle("rating 4.5"));
@@ -271,6 +289,76 @@ TEST_F(KioskTest, ClearingStillWorksWithColorDisabled) {
     const auto transcript = out.str();
     EXPECT_EQ(transcript.compare(0, clear.size(), clear), 0);
     EXPECT_EQ(transcript.find('\x1B', clear.size()), std::string::npos);
+}
+
+TEST_F(KioskTest, RecordsHistoryNewestFirstAndOpensOrderDetailsByCode) {
+    ASSERT_TRUE(kiosk.handle("history"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::History);
+    EXPECT_EQ(kiosk.message(), "No orders have been placed yet.");
+    EXPECT_NE(render(app).find("No past orders yet."), std::string::npos);
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
+
+    // Order 1 at restaurant 101 -> 101A01
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("A1x2 B1 #no cilantro"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    EXPECT_NE(render(app).find("101A01"), std::string::npos);
+    ASSERT_TRUE(kiosk.handle(""));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
+
+    // Order 2 at restaurant 101 again -> 101A02
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("B1"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    EXPECT_NE(render(app).find("101A02"), std::string::npos);
+    ASSERT_TRUE(kiosk.handle(""));
+
+    // View history: newest (101A02) appears above older (101A01), with 6-char ID on the left.
+    ASSERT_TRUE(kiosk.handle("history"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::History);
+    const auto firstPage = render(app);
+    const auto posNewest = firstPage.find("101A02      ");
+    const auto posOlder = firstPage.find("101A01      ");
+    ASSERT_NE(posNewest, std::string::npos);
+    // Page size is 1 in KioskTest, so page 1 has 101A02 and page 2 has 101A01.
+    EXPECT_EQ(posOlder, std::string::npos);
+    ASSERT_TRUE(kiosk.handle("n"));
+    EXPECT_NE(render(app).find("101A01      "), std::string::npos);
+    ASSERT_TRUE(kiosk.handle("show 5"));
+    const auto allRows = render(app);
+    EXPECT_LT(allRows.find("101A02      "), allRows.find("101A01      "));
+
+    // Open invalid code stays on History with error.
+    ASSERT_TRUE(kiosk.handle("999Z99"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::History);
+    EXPECT_EQ(kiosk.message(), "Order 999Z99 was not found.");
+
+    // Open 101A01 (case-insensitive) shows its dishes and note, then returns to History.
+    ASSERT_TRUE(kiosk.handle("101a01"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::HistoryDetail);
+    const auto detail = render(app);
+    EXPECT_NE(detail.find("Order 101A01"), std::string::npos);
+    EXPECT_NE(detail.find("2 \xC3\x97 Rice"), std::string::npos);
+    EXPECT_NE(detail.find("1 \xC3\x97 Soup"), std::string::npos);
+    EXPECT_NE(detail.find("Note: no cilantro"), std::string::npos);
+    EXPECT_NE(detail.find("$95"), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::History);
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
+
+    // History stays preserved across browsing and opening a menu until q.
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("A1"));
+    ASSERT_TRUE(kiosk.handle("history"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::History);
+    EXPECT_EQ(app.history().size(), 2u);
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+    EXPECT_EQ(app.session().cart().itemCount(), 1);
+    EXPECT_FALSE(kiosk.handle("q"));
 }
 
 }  // namespace

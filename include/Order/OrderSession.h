@@ -19,7 +19,7 @@
 class OrderSession {
 public:
     /// @brief Opens @p restaurant with @p menu and an empty cart.
-    void open(const Restaurant& restaurant, const Menu& menu);
+    void open(const Restaurant& restaurant, const Menu& menu, bool clearCart = true);
     /// @brief Closes the restaurant and empties the cart.
     void close();
     /// @return true if a restaurant is open.

@@ -6,7 +6,7 @@
 
 class MenuPanel : public Panel {
 public:
-    MenuPanel(const OrderSession& session, const Feedback& feedback, bool color);
+    MenuPanel(const OrderSession& session, const Feedback& feedback, bool color, int pageSize);
     MenuList& list() { return *list_; }
 
 private:

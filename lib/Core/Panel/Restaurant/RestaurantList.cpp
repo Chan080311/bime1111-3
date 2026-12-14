@@ -40,6 +40,12 @@ void RestaurantList::nextPage() { page_ = std::min(page_ + 1, getTotalPages()); 
 void RestaurantList::prevPage() { page_ = std::max(1, getCurrentPage() - 1); }
 void RestaurantList::firstPage() { page_ = 1; }
 
+void RestaurantList::setPageSize(int pageSize) {
+    if (pageSize < 1 || pageSize > 8) throw std::invalid_argument("Page size must be 1..8");
+    pageSize_ = pageSize;
+    firstPage();
+}
+
 std::vector<Restaurant> RestaurantList::getCurrentItems() const {
     const auto all = data_.getFilteredAndSorted();
     const auto first = std::min(all.size(), static_cast<std::size_t>(getCurrentPage() - 1) * pageSize_);

@@ -2,10 +2,10 @@
 
 #include <stdexcept>
 
-void OrderSession::open(const Restaurant& restaurant, const Menu& menu) {
+void OrderSession::open(const Restaurant& restaurant, const Menu& menu, bool clearCart) {
     restaurant_ = restaurant;
     menu_ = menu;
-    cart_.clear();
+    if (clearCart) cart_.clear();
     open_ = true;
 }
 

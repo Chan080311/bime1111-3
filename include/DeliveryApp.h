@@ -1,16 +1,19 @@
 #ifndef FOODPANDA_DELIVERYAPP_H
 #define FOODPANDA_DELIVERYAPP_H
 
+#include "Order/OrderHistory.h"
+#include "Panel/History/HistoryPanel.h"
 #include "Panel/Menu/MenuPanel.h"
 #include "Panel/Restaurant/RestaurantPanel.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
-    enum class Page { Restaurants, Menu, Receipt, Help, Qr };
+    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, Spin };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
     DeliveryApp(const DeliveryApp&) = delete;
@@ -23,6 +26,22 @@ public:
     OrderSession& session() { return session_; }
     const OrderSession& session() const { return session_; }
     MenuList& menuList() { return menuPanel_->list(); }
+    const OrderHistory& history() const { return history_; }
+    HistoryList& historyList() { return historyPanel_->list(); }
+    const HistoryList& historyList() const { return historyPanel_->list(); }
+    bool openHistoryOrder(std::string_view code);
+    struct SpinChoice { Restaurant restaurant; MenuItem item; };
+    void setSpinChoices(std::vector<SpinChoice> choices) { spinChoices_ = std::move(choices); spinResult_ = -1; }
+    std::vector<SpinChoice>& spinChoices() { return spinChoices_; }
+    const std::vector<SpinChoice>& spinChoices() const { return spinChoices_; }
+    int spinResult() const { return spinResult_; }
+    void setSpinResult(int result) { spinResult_ = result; }
+    int spinBudget() const { return spinBudget_; }
+    void setSpinBudget(int value) { spinBudget_ = value; spinResult_ = -1; }
+    bool spinVeg() const { return spinVeg_; }
+    void setSpinVeg(bool value) { spinVeg_ = value; spinResult_ = -1; }
+    void setPageSize(int pageSize);
+    int pageSize() const { return pageSize_; }
 
     void setMessage(std::string message, ui::Style style = ui::Style::Plain);
     const std::string& message() const { return feedback_.message; }
@@ -40,16 +59,27 @@ private:
 
     RestaurantData data_;
     OrderSession session_;
+    OrderHistory history_;
+    OrderRecord selectedHistoryOrder_;
     Receipt receipt_;
     std::vector<std::string> qrLines_;
+    std::vector<SpinChoice> spinChoices_;
+    int spinResult_ = -1;
+    int spinBudget_ = -1;
+    bool spinVeg_ = false;
     Feedback feedback_;
     bool color_;
+    int pageSize_;
     Panel screen_;
     Panel menuScreen_;
     Panel receiptScreen_;
     Panel helpScreen_;
+    Panel historyScreen_;
+    Panel historyDetailScreen_;
+    Panel spinScreen_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
+    HistoryPanel* historyPanel_;
     Page page_ = Page::Restaurants;
 };
 

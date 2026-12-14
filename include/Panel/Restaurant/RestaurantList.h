@@ -14,6 +14,7 @@ public:
     void nextPage();
     void prevPage();
     void firstPage();
+    void setPageSize(int pageSize);
     int getCurrentPage() const;
     int getPageSize() const { return pageSize_; }
     int getTotalPages() const;

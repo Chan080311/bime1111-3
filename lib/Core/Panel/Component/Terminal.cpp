@@ -66,6 +66,12 @@ std::string formatRating(int tenths) {
     return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
 }
 
+std::string amountRow(std::string_view label, std::string_view amount, int width, bool color) {
+    const int gap = width - text::displayWidth(label) - text::displayWidth(amount);
+    return std::string(label) + std::string(static_cast<std::size_t>(gap), ' ') +
+           ui::styled(amount, ui::Style::Bold, color);
+}
+
 void rule(std::ostream& out, Rule edge, int split) {
     const bool top = edge == Rule::Top;
     const bool bottom = edge == Rule::Bottom || edge == Rule::SplitBottom;

@@ -1,6 +1,7 @@
 #include "Menu/Menu.h"
 #include "Order/Cart.h"
 #include "Order/OrderCode.h"
+#include "Order/OrderHistory.h"
 #include "Order/OrderSession.h"
 
 #include <gtest/gtest.h>
@@ -181,6 +182,35 @@ TEST(OrderSessionTest, NumbersSuccessfulOrdersAcrossReopensAndClearsTheCart) {
     session.cart().add(kSoup, 1);
     EXPECT_EQ(session.placeOrder(), 2);
     EXPECT_TRUE(session.cart().empty());
+}
+
+TEST(OrderHistoryTest, FormatsSixCharCodesAndFindsOrdersNewestFirst) {
+    EXPECT_EQ(makeOrderCode(101, 1), "101A01");
+    EXPECT_EQ(makeOrderCode(107, 10), "107A10");
+    EXPECT_EQ(makeOrderCode(115, 99), "115A99");
+    EXPECT_EQ(makeOrderCode(101, 100), "101B01");
+    EXPECT_THROW(makeOrderCode(101, 0), std::invalid_argument);
+
+    OrderHistory history;
+    EXPECT_TRUE(history.empty());
+    EXPECT_EQ(history.findByCode("101A01"), nullptr);
+
+    history.add({1, makeOrderCode(101, 1), {101, "Alpha", 20, 42}, {{"A1", "Rice", 35, 2, "hot"}}, 70});
+    history.add({2, makeOrderCode(102, 2), {102, "Beta", 30, 45}, {{"B1", "Soup", 25, 1, ""}}, 25});
+
+    EXPECT_EQ(history.size(), 2u);
+    EXPECT_EQ(history.newest().code, "102A02");
+    const auto ordered = history.newestFirst();
+    ASSERT_EQ(ordered.size(), 2u);
+    EXPECT_EQ(ordered[0].code, "102A02");
+    EXPECT_EQ(ordered[1].code, "101A01");
+    EXPECT_EQ(ordered[1].itemCount(), 2);
+
+    const auto* first = history.findByCode("101a01");
+    ASSERT_NE(first, nullptr);
+    EXPECT_EQ(first->restaurant.name, "Alpha");
+    EXPECT_EQ(first->total, 70);
+    EXPECT_EQ(history.findByCode("999Z99"), nullptr);
 }
 
 }  // namespace

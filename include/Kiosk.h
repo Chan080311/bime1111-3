@@ -25,13 +25,20 @@ public:
 
 private:
     void handleRestaurantCommand(const std::string& line);
+    void handleShowCommand(const std::string& line);
     void handleMenuCommand(const std::string& line, const std::string& command, bool single);
-    void openRestaurant(int id);
+    void handleHistoryCommand(const std::string& line);
+    void openHistory();
+    void openRestaurant(int id, bool preserveCart = false);
     void addOrderLine(const std::string& line);
+    void refreshSpinChoices();
+    void animateSpin(std::ostream& out, bool clearScreen);
 
     DeliveryApp& app_;
     MenuLoader loadMenu_;
     DeliveryApp::Page beforeHelp_ = DeliveryApp::Page::Restaurants;
+    DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
+    bool menuOpenedFromSpin_ = false;
 };
 
 #endif

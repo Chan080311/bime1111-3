@@ -22,6 +22,7 @@ std::string clip(std::string_view value, int width);
 std::vector<std::string> wrap(std::string_view value, int width);
 std::string formatPrice(int amount);
 std::string formatRating(int tenths);
+std::string amountRow(std::string_view label, std::string_view amount, int width, bool color);
 
 enum class Rule { Top, Middle, Bottom, Split, SplitBottom };
 // split is the width of the left cell, between its two vertical edges.

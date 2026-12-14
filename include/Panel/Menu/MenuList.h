@@ -14,8 +14,11 @@ inline constexpr int kCartContentWidth = ui::kWidth - kMenuCellWidth - 5;
 /// Renders the rows of one menu page. The surrounding panel adds the frame.
 class MenuList : public Renderable {
 public:
-    MenuList(const Menu& menu, bool color) : menu_(menu), color_(color) {}
+    MenuList(const Menu& menu, bool color, int pageSize = 5)
+        : menu_(menu), color_(color), pageSize_(pageSize) {}
     void firstPage() { page_ = 0; }
+    void setPageSize(int pageSize);
+    int getPageSize() const { return pageSize_; }
     bool turnPage(bool forward);
     void render(std::ostream& out) const override;
 
@@ -24,6 +27,7 @@ private:
 
     const Menu& menu_;
     bool color_;
+    int pageSize_;
     std::size_t page_ = 0;
 };
 
@@ -42,7 +46,11 @@ struct Receipt {
     std::vector<CartLine> lines;
     int total = 0;
     int number = 0;
+    std::string code;
 };
+
+/// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.
+std::vector<std::string> orderRows(const std::vector<CartLine>& lines, int width, bool color);
 
 class ReceiptView : public Renderable {
 public:
