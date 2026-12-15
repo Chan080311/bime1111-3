@@ -1,0 +1,7 @@
+code,cat_zh,name_zh,cat_en,name_en,cat_ja,name_ja,cat_ko,name_ko,cat_de,name_de,cat_es,name_es,cat_th,name_th,cat_vi,name_vi,cat_id,name_id
+A1,咖啡,美式咖啡,Coffee,Americano,コーヒー,アメリカーノ,커피,아메리카노,Kaffee,Americano,Café,Café americano,กาแฟ,อเมริกาโน่,Cà phê,Cà phê Americano,Kopi,Americano
+A2,咖啡,拿鐵,Coffee,Latte,コーヒー,カフェラテ,커피,카페라떼,Kaffee,Milchkaffee,Café,Café con leche,กาแฟ,ลาเต้,Cà phê,Cà phê Latte,Kopi,Latte
+A3,咖啡,手沖咖啡,Coffee,Pour over,コーヒー,ハンドドリップ,커피,핸드드립 커피,Kaffee,Filterkaffee,Café,Café filtrado,กาแฟ,กาแฟดริป,Cà phê,Cà phê pha phin,Kopi,Kopi seduh manual
+B1,甜點,奶油司康,Sweets,Butter scone,スイーツ,バタースコーン,디저트,버터 스콘,Gebäck,Butter-Scone,Postres,Scone de mantequilla,ของหวาน,สโคนเนยสด,Bánh ngọt,Bánh scone bơ,Kue,Skon mentega
+B2,甜點,檸檬磅蛋糕,Sweets,Lemon cake,スイーツ,レモンケーキ,디저트,레몬 파운드케이크,Gebäck,Zitronenkuchen,Postres,Pastel de limón,ของหวาน,เค้กเลมอน,Bánh ngọt,Bánh bông lan chanh,Kue,Kue bolu lemon
+B3,甜點,肉桂捲,Sweets,Cinnamon roll,スイーツ,シナモンロール,디저트,시나몬 롤,Gebäck,Zimtschnecke,Postres,Rol de canela,ของหวาน,ซินนามอนโรล,Bánh ngọt,Bánh cuộn quế,Kue,Roti gulung kayu manis
