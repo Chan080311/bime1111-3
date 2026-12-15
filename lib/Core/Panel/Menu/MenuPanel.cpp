@@ -48,7 +48,8 @@ MenuPanel::MenuPanel(const OrderSession& session, const Feedback& feedback, bool
     addComponent(std::move(columns));
     addComponent(std::make_unique<CommandBar>(feedback, color,
         std::initializer_list<std::string_view>{
-            "A1x2 B1 #note  Add to cart    u  Undo    pay  Check out    n / p  Pages",
-            "show 8  Page size    b  Restaurants    qr  Phone menu    history    help / q"
+            "A1x2 B1 #note  Add to cart    u  Undo    reset cart  Clear cart",
+            "pay  Check out    n / p  Pages    show 8  Page size    b  Back",
+            "qr  Phone menu    history    help / q"
         }, "Order > "));
 }

@@ -135,6 +135,18 @@ bool Kiosk::handle(const std::string& line) {
         } else {
             app_.setMessage("Press Enter or type b to go back to the menu.", Style::Warning);
         }
+    } else if (command == "reset" &&
+               (app_.page() == DeliveryApp::Page::Menu || app_.page() == DeliveryApp::Page::Spin)) {
+        std::string trailing;
+        auto& cart = app_.session().cart();
+        if (lowercase(extra) != "cart" || (input >> trailing)) {
+            app_.setMessage("Type reset cart to clear your cart.", Style::Error);
+        } else if (cart.empty()) {
+            app_.setMessage("Your cart is already empty.", Style::Warning);
+        } else {
+            cart.clear();
+            app_.setMessage("Cart cleared.", Style::Success);
+        }
     } else if (app_.page() == DeliveryApp::Page::Spin) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
         else if (single && command == "pay") {
