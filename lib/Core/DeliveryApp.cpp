@@ -31,6 +31,7 @@ public:
         heading(out, "Order from a menu");
         ui::row(out, "A1x2 B1 #no ice    Add items (x2 or *2 for quantity, # for a note)");
         ui::row(out, "u / pay            Undo the last add / check out");
+        ui::row(out, "reset cart         Clear the cart (menu or spinner)");
         ui::row(out, "qr / b             Phone menu / back to the restaurants");
         ui::row(out, "n / p              Next / previous menu page");
         ui::rule(out, ui::Rule::Middle);
@@ -109,7 +110,10 @@ public:
         const std::string budget = app_.spinBudget() < 0 ? "any price" : "up to $" + std::to_string(app_.spinBudget());
         ui::row(out, "Settings: " + budget + (app_.spinVeg() ? ", vegetarian" : ", all dishes"));
         ui::rule(out, ui::Rule::Bottom);
-        CommandBar(Feedback{app_.message(), ui::Style::Plain}, color_, {"A1x2  Add to cart    pay  Check out    budget 100    veg", "start  Spin    all  Clear filters    b  Back"}, "Spin > ").render(out);
+        CommandBar(Feedback{app_.message(), ui::Style::Plain}, color_,
+            {"A1x2  Add to cart    pay  Check out    reset cart  Clear cart",
+             "start  Spin    budget 100    veg    all  Clear filters    b  Back"},
+            "Spin > ").render(out);
     }
 private:
     const DeliveryApp& app_;

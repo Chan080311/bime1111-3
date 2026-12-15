@@ -107,6 +107,45 @@ TEST_F(KioskTest, HelpListsTheOwnerCommandAndReturnsToTheOriginalScreen) {
     EXPECT_EQ(app.session().cart().itemCount(), 1);
 }
 
+TEST_F(KioskTest, ResetsTheCartWithoutLeavingTheMenu) {
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("A1x2 B1 #No ice"));
+
+    ASSERT_TRUE(kiosk.handle("reset cart extra"));
+    EXPECT_EQ(app.session().cart().itemCount(), 3);
+
+    ASSERT_TRUE(kiosk.handle("  RESET   CART  "));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+    EXPECT_EQ(app.session().restaurant().id, 101);
+    EXPECT_TRUE(app.session().cart().empty());
+    EXPECT_EQ(app.session().cart().total(), 0);
+    EXPECT_EQ(kiosk.message(), "Cart cleared.");
+
+    ASSERT_TRUE(kiosk.handle("u"));
+    EXPECT_EQ(kiosk.message(), "There is nothing to undo.");
+    ASSERT_TRUE(kiosk.handle("reset cart"));
+    EXPECT_EQ(kiosk.message(), "Your cart is already empty.");
+    ASSERT_TRUE(kiosk.handle("pay"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+
+    ASSERT_TRUE(kiosk.handle("B1"));
+    EXPECT_EQ(app.session().cart().total(), 25);
+}
+
+TEST_F(KioskTest, ResetsTheCartWithoutLeavingTheSpinner) {
+    ASSERT_TRUE(kiosk.handle("spin"));
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("A1"));
+    ASSERT_TRUE(kiosk.handle("b"));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::Spin);
+    ASSERT_FALSE(app.session().cart().empty());
+
+    ASSERT_TRUE(kiosk.handle("reset cart"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Spin);
+    EXPECT_TRUE(app.session().cart().empty());
+    EXPECT_EQ(kiosk.message(), "Cart cleared.");
+}
+
 TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {
     ASSERT_TRUE(kiosk.handle("open 101"));
     ASSERT_TRUE(kiosk.handle("pay"));
