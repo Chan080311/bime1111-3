@@ -202,7 +202,30 @@ bool Kiosk::handle(const std::string& line) {
         if (app_.page() == DeliveryApp::Page::Restaurants || app_.page() == DeliveryApp::Page::Menu)
             beforeHistory_ = app_.page();
         openHistory();
-    } else if (!command.empty()) {
+     } else if (command == "lang") {
+      std::istringstream langArgs(line);
+      std::string ignored, langToken, extraArg;
+      langArgs >> ignored >> langToken;
+      if (langToken.empty() || (langArgs >> extraArg)) {
+          app_.setMessage("Use: lang zh|en|ja|ko|de|es|th|vi|id", Style::Error);
+      } else {
+          Language chosen = app_.language();
+          if (!parseLanguageCode(langToken, chosen)) {
+              app_.setMessage("Unknown language. Try: zh, en, ja, ko, de, es, th, vi, id", Style::Error);
+          } else {
+              app_.setLanguage(chosen);
+              if (app_.page() == DeliveryApp::Page::Menu && app_.session().isOpen()) {
+                  const Restaurant currentRest = app_.session().restaurant();
+                  const Menu translated = translateMenu(
+                      currentRest.id, loadMenu_(currentRest.id), chosen);
+                  app_.session().open(currentRest, translated, false);
+                  app_.menuList().firstPage();
+              } else if (app_.page() == DeliveryApp::Page::Spin) {
+                  refreshSpinChoices();
+              }
+              app_.setMessage("Language switched to: " + languageCode(chosen), Style::Success);
+          }
+      }}else if (!command.empty()) {
         if (command == "show" &&
             (app_.page() == DeliveryApp::Page::Restaurants ||
              app_.page() == DeliveryApp::Page::Menu ||
@@ -243,7 +266,7 @@ void Kiosk::run(std::istream& in, std::ostream& out, bool clearScreen) {
 void Kiosk::refreshSpinChoices() {
     std::vector<DeliveryApp::SpinChoice> choices;
     for (const auto& restaurant : app_.data().getFilteredAndSorted()) {
-        const Menu menu = loadMenu_(restaurant.id);
+        const Menu menu = translateMenu(restaurant.id, loadMenu_(restaurant.id), app_.language());
         for (const auto& item : menu.items()) {
             if (item.soldOut || (app_.spinBudget() >= 0 && item.price > app_.spinBudget())) continue;
             bool vegetarian = false;
@@ -441,7 +464,7 @@ void Kiosk::openRestaurant(int id, bool preserveCart) {
         app_.setMessage("Restaurant " + std::to_string(id) + " was not found.", Style::Error);
         return;
     }
-    const Menu menu = loadMenu_(id);
+    const Menu menu = translateMenu(id, loadMenu_(id), app_.language());
     app_.session().open(*restaurant, menu, !preserveCart);
     menuOpenedFromSpin_ = preserveCart;
     app_.menuList().firstPage();
