@@ -31,6 +31,7 @@ private:
     void openHistory();
     void openRestaurant(int id, bool preserveCart = false);
     void addOrderLine(const std::string& line);
+    void recommendCombo(const std::string& line);
     void refreshSpinChoices();
     void animateSpin(std::ostream& out, bool clearScreen);
 
