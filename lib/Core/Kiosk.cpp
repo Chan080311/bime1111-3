@@ -1,4 +1,5 @@
 #include "Kiosk.h"
+#include "Order/Budget.h"
 #include "Order/OrderCode.h"
 
 #include <algorithm>
@@ -489,8 +490,36 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         } catch (const std::length_error&) {
             app_.setMessage("This menu is too large to show as a QR code on this screen.", Style::Error);
         }
+    } else if (command == "combo") {
+        recommendCombo(line);
     } else {
         addOrderLine(line);
+    }
+}
+
+void Kiosk::recommendCombo(const std::string& line) {
+    constexpr auto hint = "Enter combo AMOUNT, optionally with veg or mild, like combo 150 veg.";
+    std::istringstream input(line);
+    std::string command, amount, word;
+    input >> command >> amount;
+    try {
+        const int budget = integer(amount, hint);
+        BudgetFilter filter;
+        while (input >> word) {
+            if (word == "veg") filter.vegetarianOnly = true;
+            else if (word == "mild") filter.noSpicy = true;
+            else throw std::invalid_argument(hint);
+        }
+        const auto pick = recommendWithinBudget(app_.session().menu(), budget, filter);
+        if (!pick) {
+            app_.setMessage("Nothing on this menu fits " + ui::formatPrice(budget) + ".", Style::Warning);
+            return;
+        }
+        app_.setMessage("Within " + ui::formatPrice(budget) + ": " + pick->orderCode() + " (" +
+                            ui::formatPrice(pick->total) + "). Type those codes to add them.",
+                        Style::Success);
+    } catch (const std::invalid_argument& e) {
+        app_.setMessage(e.what(), Style::Error);
     }
 }
 
