@@ -31,6 +31,8 @@ sh tools/smoke.sh    # build and drive ./main through a scripted session
 printf '107\nA1x2\npay\n\nq\n' | ./main --no-clear --no-color   # scripted run, plain-text output
 ```
 
+CI (`.github/workflows/ci.yml`) runs all of the above on every push and PR: g++ with `-Werror`, clang++, CMake/ctest, `make check` (non-ASCII in sources fails there), and the smoke test.
+
 CMake works too: `cmake -S . -B build && cmake --build build && ctest --test-dir build`. Alternate compiler: `make CXX=clang++ BUILD=build-clang`.
 
 Without `make` or an installed gtest, build directly with g++:
@@ -44,11 +46,11 @@ g++ -std=c++17 -O2 -Wall -Wextra -pedantic-errors -Iinclude -Ilib/Core $(find li
 
 Three layers, wired together in `tools/cli/main.cpp`:
 
-- **Model:** `Restaurant/` (filtering, sorting and owner updates, from HW4/HW5), `Menu/` (menu items and the CSV reader), `Order/` (cart with undo, order-code parser, `OrderSession`, `OrderHistory`), and `Qr/` (a self-written QR encoder). None of these know about the screen.
+- **Model:** `Restaurant/` (filtering, sorting and owner updates, from HW4/HW5), `Menu/` (menu items, the CSV reader, and `Language` for translated menus), `Order/` (cart with undo, order-code parser, `OrderSession`, `OrderHistory`), and `Qr/` (a self-written QR encoder). None of these know about the screen.
 - **View:** `Panel/` is a Composite tree. Everything drawn is a `Renderable` with `render(std::ostream&)`, and a `Panel` holds child renderables. Components keep references to model objects and read live state each time they render; nothing pushes updates to them. A shared `Feedback` (message + style) is shown by every page's `CommandBar`.
 - **Controller:** `DeliveryApp` owns the model and one root `Panel` per `DeliveryApp::Page` (Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin), and renders whichever page is current. `Kiosk` is the read-a-line, update, re-render loop. `Kiosk::handle` dispatches on the current page *before* generic commands: Receipt, Help, Qr, Spin, GrandTotal and HistoryDetail act as modal pages. After them come the global `help`/`history`/`show`, then the per-page handlers.
 
-Menus are loaded through an injected `Kiosk::MenuLoader`. Tests construct `DeliveryApp` and `Kiosk` with in-memory restaurants and fake menus, then call `kiosk.handle("...")` and inspect `app.page()`, `kiosk.message()` or the rendered string.
+Menus are loaded through an injected `Kiosk::MenuLoader`; always go through `Kiosk::menuFor(id)`, which applies the current language (the default `zh` returns the loaded menu untouched, so tests' fake menus are not replaced). Tests construct `DeliveryApp` and `Kiosk` with in-memory restaurants and fake menus, then call `kiosk.handle("...")` and inspect `app.page()`, `kiosk.message()` or the rendered string.
 
 ## Conventions that span files
 
@@ -71,5 +73,6 @@ Menus are loaded through an injected `Kiosk::MenuLoader`. Tests construct `Deliv
 
 - `data/restaurants.csv`: `id,name,deliveryFee,rating`.
 - `data/menus/<id>.csv`: `code,category,name,price,soldOut,tags`. `soldOut` is yes/no, and tags are separated by `;` (`veg` drives the spinner's vegetarian filter).
+- `data/menus_i18n/<id>.csv`: `code,cat_zh,name_zh,cat_en,name_en,...` for 9 languages. `LanguageDataTest` checks every file matches its menu and every translated menu fits 80 columns.
 - A restaurant without a menu file opens with an empty menu (`getMenuDataOrEmpty`).
 - Both files have a header row and are UTF-8 with mixed Chinese and English names.

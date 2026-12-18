@@ -15,6 +15,15 @@ TEST(TextWidthTest, CountsAsciiWideCombiningAndInvalidBytes) {
     EXPECT_EQ(text::displayWidth("e" "\xCC\x81" "\xE4\xB8\xAD" "Z"), 4);
 }
 
+TEST(TextWidthTest, ThaiVowelAndToneMarksTakeNoColumn) {
+    // "khai" (egg): KHO KHAI, SARA AI MAIMALAI, then MAI EK above the consonant.
+    EXPECT_EQ(text::displayWidth("\xE0\xB9\x84\xE0\xB8\x82\xE0\xB9\x88"), 2);
+    // SARA I (U+0E34) and MAITAIKHU (U+0E47) sit on the consonant before them.
+    EXPECT_EQ(text::displayWidth("\xE0\xB8\x81\xE0\xB8\xB4\xE0\xB8\x81\xE0\xB9\x87"), 2);
+    // SARA AM (U+0E33) is a spacing vowel.
+    EXPECT_EQ(text::displayWidth("\xE0\xB8\x81\xE0\xB8\xB3"), 2);
+}
+
 TEST(TextWidthTest, IgnoresCompleteAnsiCsiSequences) {
     EXPECT_EQ(text::displayWidth("\x1B[2J\x1B[H\x1B[1;97;48;5;198m" "\xE4\xB8\xAD" "\x1B[0m A"), 4);
     EXPECT_EQ(text::displayWidth("\x1B[31"), 3);

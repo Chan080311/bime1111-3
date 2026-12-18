@@ -16,6 +16,9 @@ struct Range {
 // Characters that take no column of their own.
 constexpr Range kZeroWidth[] = {
     {0x0300, 0x036F},  // combining diacritical marks
+    {0x0E31, 0x0E31},  // Thai vowel sign above (mai han-akat)
+    {0x0E34, 0x0E3A},  // Thai vowel signs above and below
+    {0x0E47, 0x0E4E},  // Thai tone marks and other signs above
     {0x200B, 0x200F},  // zero-width space and direction marks
     {0xFE00, 0xFE0F},  // variation selectors
 };

@@ -1,4 +1,5 @@
 #include "Kiosk.h"
+#include "Menu/Language.h"
 #include "Order/Budget.h"
 #include "Order/OrderCode.h"
 
@@ -147,6 +148,9 @@ bool Kiosk::handle(const std::string& line) {
             cart.clear();
             app_.setMessage("Cart cleared.", Style::Success);
         }
+    } else if (command == "lang" && app_.page() != DeliveryApp::Page::GrandTotal &&
+               app_.page() != DeliveryApp::Page::HistoryDetail) {
+        switchLanguage(line);
     } else if (app_.page() == DeliveryApp::Page::Spin) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
         else if (single && command == "pay") {
@@ -184,7 +188,7 @@ bool Kiosk::handle(const std::string& line) {
                     if (!matchesWinner) {
                         app_.setMessage("The selected dish is " + selected.item.code + " (" + selected.item.name + ").", Style::Error);
                     } else {
-                        const Menu menu = loadMenu_(selected.restaurant.id);
+                        const Menu menu = menuFor(selected.restaurant.id);
                         if (!app_.session().isOpen() || app_.session().restaurant().id != selected.restaurant.id)
                             app_.session().open(selected.restaurant, menu);
                         addOrderLine(line);
@@ -214,30 +218,7 @@ bool Kiosk::handle(const std::string& line) {
         if (app_.page() == DeliveryApp::Page::Restaurants || app_.page() == DeliveryApp::Page::Menu)
             beforeHistory_ = app_.page();
         openHistory();
-     } else if (command == "lang") {
-      std::istringstream langArgs(line);
-      std::string ignored, langToken, extraArg;
-      langArgs >> ignored >> langToken;
-      if (langToken.empty() || (langArgs >> extraArg)) {
-          app_.setMessage("Use: lang zh|en|ja|ko|de|es|th|vi|id", Style::Error);
-      } else {
-          Language chosen = app_.language();
-          if (!parseLanguageCode(langToken, chosen)) {
-              app_.setMessage("Unknown language. Try: zh, en, ja, ko, de, es, th, vi, id", Style::Error);
-          } else {
-              app_.setLanguage(chosen);
-              if (app_.page() == DeliveryApp::Page::Menu && app_.session().isOpen()) {
-                  const Restaurant currentRest = app_.session().restaurant();
-                  const Menu translated = translateMenu(
-                      currentRest.id, loadMenu_(currentRest.id), chosen);
-                  app_.session().open(currentRest, translated, false);
-                  app_.menuList().firstPage();
-              } else if (app_.page() == DeliveryApp::Page::Spin) {
-                  refreshSpinChoices();
-              }
-              app_.setMessage("Language switched to: " + languageCode(chosen), Style::Success);
-          }
-      }}else if (!command.empty()) {
+    } else if (!command.empty()) {
         if (command == "show" &&
             (app_.page() == DeliveryApp::Page::Restaurants ||
              app_.page() == DeliveryApp::Page::Menu ||
@@ -278,7 +259,7 @@ void Kiosk::run(std::istream& in, std::ostream& out, bool clearScreen) {
 void Kiosk::refreshSpinChoices() {
     std::vector<DeliveryApp::SpinChoice> choices;
     for (const auto& restaurant : app_.data().getFilteredAndSorted()) {
-        const Menu menu = translateMenu(restaurant.id, loadMenu_(restaurant.id), app_.language());
+        const Menu menu = menuFor(restaurant.id);
         for (const auto& item : menu.items()) {
             if (item.soldOut || (app_.spinBudget() >= 0 && item.price > app_.spinBudget())) continue;
             bool vegetarian = false;
@@ -476,7 +457,7 @@ void Kiosk::openRestaurant(int id, bool preserveCart) {
         app_.setMessage("Restaurant " + std::to_string(id) + " was not found.", Style::Error);
         return;
     }
-    const Menu menu = translateMenu(id, loadMenu_(id), app_.language());
+    const Menu menu = menuFor(id);
     app_.session().open(*restaurant, menu, !preserveCart);
     menuOpenedFromSpin_ = preserveCart;
     app_.menuList().firstPage();
@@ -532,6 +513,34 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
     }
 }
 
+Menu Kiosk::menuFor(int id) const {
+    return translateMenu(id, loadMenu_(id), app_.language());
+}
+
+void Kiosk::switchLanguage(const std::string& line) {
+    std::istringstream input(line);
+    std::string command, code, extra;
+    input >> command >> code;
+    Language chosen = app_.language();
+    if (code.empty() || (input >> extra)) {
+        app_.setMessage("Use: lang zh|en|ja|ko|de|es|th|vi|id", Style::Error);
+        return;
+    }
+    if (!parseLanguageCode(code, chosen)) {
+        app_.setMessage("Unknown language. Try: zh, en, ja, ko, de, es, th, vi, id", Style::Error);
+        return;
+    }
+    app_.setLanguage(chosen);
+    if (app_.session().isOpen()) {
+        // Reload the open menu in the new language; the cart stays as it is.
+        const Restaurant restaurant = app_.session().restaurant();
+        app_.session().open(restaurant, menuFor(restaurant.id), false);
+        app_.menuList().firstPage();
+    }
+    if (app_.page() == DeliveryApp::Page::Spin) refreshSpinChoices();
+    app_.setMessage("Language switched to: " + languageCode(chosen), Style::Success);
+}
+
 void Kiosk::recommendCombo(const std::string& line) {
     constexpr auto hint = "Enter combo AMOUNT, optionally with veg or mild, like combo 150 veg.";
     std::istringstream input(line);
@@ -541,6 +550,7 @@ void Kiosk::recommendCombo(const std::string& line) {
         const int budget = integer(amount, hint);
         BudgetFilter filter;
         while (input >> word) {
+            word = lowercase(word);
             if (word == "veg") filter.vegetarianOnly = true;
             else if (word == "mild") filter.noSpicy = true;
             else throw std::invalid_argument(hint);

@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+// Run from the project folder so data/restaurants.csv and data/menus/ are found.
 int main(int argc, char* argv[]) {
     bool clearScreen = true;
     bool color = true;
