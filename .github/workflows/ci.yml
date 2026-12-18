@@ -24,7 +24,7 @@ jobs:
           - compiler: clang++
             cxxflags: -std=c++17 -O2 -Wall -Wextra -pedantic-errors
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install gtest
         run: sudo apt-get update && sudo apt-get install -y libgtest-dev clang
@@ -60,7 +60,7 @@ jobs:
     name: CMake build and ctest
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install gtest
         run: sudo apt-get update && sudo apt-get install -y libgtest-dev
       - name: Configure
