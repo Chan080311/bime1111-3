@@ -34,7 +34,7 @@ public:
         ui::row(out, "reset cart         Clear the cart (menu or spinner)");
         ui::row(out, "qr / b             Phone menu / back to the restaurants");
         ui::row(out, "n / p              Next / previous menu page");
-        ui::row(out, "combo 150 veg      Suggest a set meal in budget (veg/mild optional)");
+        ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Order history");

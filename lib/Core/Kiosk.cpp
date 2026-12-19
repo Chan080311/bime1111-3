@@ -104,7 +104,8 @@ std::optional<std::string> nearbyCode(const Menu& menu, std::string_view code) {
 
 }  // namespace
 
-Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu) : app_(app), loadMenu_(std::move(loadMenu)) {
+Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals)
+    : app_(app), loadMenu_(std::move(loadMenu)), loadDeals_(std::move(loadDeals)) {
     app_.setMessage("Welcome! Enter a restaurant ID to see its menu.");
 }
 
@@ -514,7 +515,11 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
 }
 
 Menu Kiosk::menuFor(int id) const {
-    return translateMenu(id, loadMenu_(id), app_.language());
+    return withDeals(translateMenu(id, loadMenu_(id), app_.language()), dealsFor(id));
+}
+
+std::vector<Deal> Kiosk::dealsFor(int id) const {
+    return loadDeals_ ? loadDeals_(id) : std::vector<Deal>{};
 }
 
 void Kiosk::switchLanguage(const std::string& line) {
@@ -542,27 +547,50 @@ void Kiosk::switchLanguage(const std::string& line) {
 }
 
 void Kiosk::recommendCombo(const std::string& line) {
-    constexpr auto hint = "Enter combo AMOUNT, optionally with veg or mild, like combo 150 veg.";
+    constexpr auto hint =
+        "Enter combo AMOUNT, optionally with for PEOPLE, veg or mild, like combo 300 for 2 veg.";
     std::istringstream input(line);
     std::string command, amount, word;
     input >> command >> amount;
     try {
         const int budget = integer(amount, hint);
         BudgetFilter filter;
+        int people = 1;
         while (input >> word) {
             word = lowercase(word);
-            if (word == "veg") filter.vegetarianOnly = true;
-            else if (word == "mild") filter.noSpicy = true;
-            else throw std::invalid_argument(hint);
+            if (word == "veg") {
+                filter.vegetarianOnly = true;
+            } else if (word == "mild") {
+                filter.noSpicy = true;
+            } else if (word == "for" && input >> word) {
+                people = integer(word, hint);
+            } else {
+                throw std::invalid_argument(hint);
+            }
         }
-        const auto pick = recommendWithinBudget(app_.session().menu(), budget, filter);
+        const OrderSession& session = app_.session();
+        const auto pick = recommendWithinBudget(session.menu(), budget, filter,
+                                                dealsFor(session.restaurant().id), people);
+        const std::string group = people > 1 ? " for " + std::to_string(people) : "";
         if (!pick) {
-            app_.setMessage("Nothing on this menu fits " + ui::formatPrice(budget) + ".", Style::Warning);
+            app_.setMessage("Nothing on this menu fits " + ui::formatPrice(budget) + group + ".",
+                            Style::Warning);
             return;
         }
-        app_.setMessage("Within " + ui::formatPrice(budget) + ": " + pick->orderCode() + " (" +
-                            ui::formatPrice(pick->total) + "). Type those codes to add them.",
-                        Style::Success);
+        std::string message = "Within " + ui::formatPrice(budget) + group + ": " + pick->orderCode() +
+                              " (" + ui::formatPrice(pick->total);
+        if (pick->saved() > 0)
+            message += ", worth " + ui::formatPrice(pick->value) + ", you save " +
+                       ui::formatPrice(pick->saved());
+        message += ").";
+        if (people > 1) {
+            for (std::size_t p = 0; p < pick->meals.size(); ++p) {
+                std::string meal;
+                for (const MenuItem* item : pick->meals[p]) meal += " " + item->code;
+                message += " Person " + std::to_string(p + 1) + ":" + meal + ".";
+            }
+        }
+        app_.setMessage(message + " Type those codes to add them.", Style::Success);
     } catch (const std::invalid_argument& e) {
         app_.setMessage(e.what(), Style::Error);
     }

@@ -160,7 +160,8 @@ TEST_F(KioskTest, ComboRecommendsASetWithoutTouchingTheCart) {
     ASSERT_TRUE(kiosk.handle("combo 60 VEG"));  // No dish in the fake menu is tagged veg.
     EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $60.");
 
-    const std::string hint = "Enter combo AMOUNT, optionally with veg or mild, like combo 150 veg.";
+    const std::string hint =
+        "Enter combo AMOUNT, optionally with for PEOPLE, veg or mild, like combo 300 for 2 veg.";
     for (const char* bad : {"combo", "combo abc", "combo 60 spicy", "combo 99999999999"}) {
         ASSERT_TRUE(kiosk.handle(bad));
         EXPECT_EQ(kiosk.message(), hint) << bad;
@@ -170,6 +171,26 @@ TEST_F(KioskTest, ComboRecommendsASetWithoutTouchingTheCart) {
         EXPECT_EQ(kiosk.message(), "Enter a budget from $0 to $10000.") << outOfRange;
     }
     EXPECT_TRUE(app.session().cart().empty());
+}
+
+TEST(KioskComboTest, RecommendsDealsForAGroupAndTheyCanBeOrdered) {
+    DeliveryApp app{{{101, "A", 20, 42}}, 5};
+    Kiosk kiosk{app,
+                [](int) {
+                    return Menu({{"A1", "Rice", "Rice", 35, false, {}},
+                                 {"B1", "Soup", "Soup", 25, false, {}}});
+                },
+                [](int) { return std::vector<Deal>{{"S1", "Lunch set", {"A1", "B1"}, 50}}; }};
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_NE(app.session().menu().find("S1"), nullptr);
+    ASSERT_TRUE(kiosk.handle("combo 100 for 2"));
+    EXPECT_EQ(kiosk.message(),
+              "Within $100 for 2: S1x2 ($100, worth $120, you save $20). Person 1: S1. Person 2: S1. "
+              "Type those codes to add them.");
+    ASSERT_TRUE(kiosk.handle("combo 100 for 9"));
+    EXPECT_EQ(kiosk.message(), "Choose 1 to 6 people.");
+    ASSERT_TRUE(kiosk.handle("S1x2"));
+    EXPECT_EQ(app.session().cart().total(), 100);
 }
 
 TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {

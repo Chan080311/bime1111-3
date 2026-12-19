@@ -2,19 +2,24 @@
 #define FOODPANDA_KIOSK_H
 
 #include "DeliveryApp.h"
+#include "Menu/Deal.h"
 
 #include <functional>
 #include <istream>
 #include <ostream>
 #include <string>
+#include <vector>
 
 /// Reads one line per command and updates the active screen.
 class Kiosk {
 public:
     /// Gives the menu of a restaurant ID and may throw std::runtime_error.
     using MenuLoader = std::function<Menu(int restaurantId)>;
+    /// Gives the set-meal deals of a restaurant ID; may be empty.
+    using DealLoader = std::function<std::vector<Deal>(int restaurantId)>;
 
-    Kiosk(DeliveryApp& app, MenuLoader loadMenu);
+    /// Without @p loadDeals no restaurant has deals.
+    Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals = nullptr);
 
     /// Returns false if the user quits.
     bool handle(const std::string& line);
@@ -33,6 +38,7 @@ private:
     void switchLanguage(const std::string& line);
     /// The menu of @p id from the loader, translated to the current language.
     Menu menuFor(int id) const;
+    std::vector<Deal> dealsFor(int id) const;
     void addOrderLine(const std::string& line);
     void recommendCombo(const std::string& line);
     void refreshSpinChoices();
@@ -40,6 +46,7 @@ private:
 
     DeliveryApp& app_;
     MenuLoader loadMenu_;
+    DealLoader loadDeals_;
     DeliveryApp::Page beforeHelp_ = DeliveryApp::Page::Restaurants;
     DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
     bool menuOpenedFromSpin_ = false;
