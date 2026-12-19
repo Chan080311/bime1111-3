@@ -30,7 +30,9 @@ public:
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Order from a menu");
         ui::row(out, "A1x2 B1 #no ice    Add items (x2 or *2 for quantity, # for a note)");
+        ui::row(out, "again              Add your last order from this restaurant again");
         ui::row(out, "u / pay            Undo the last add / check out");
+        ui::row(out, "y / n / b          Add rose (+$50) / skip / back at checkout");
         ui::row(out, "reset cart         Clear the cart (menu or spinner)");
         ui::row(out, "qr / b             Phone menu / back to the restaurants");
         ui::row(out, "n / p              Next / previous menu page");
@@ -122,6 +124,37 @@ private:
     bool color_;
 };
 
+class CheckoutView : public Renderable {
+public:
+    CheckoutView(const DeliveryApp& app, bool color) : app_(app), color_(color) {}
+
+    void render(std::ostream& out) const override {
+        const OrderSession& session = app_.session();
+        const int subtotal = session.cart().total();
+        const int deliveryFee = session.restaurant().deliveryFee;
+        const int totalWithoutRose = subtotal + deliveryFee;
+        const int totalWithRose = totalWithoutRose + DeliveryApp::kRosePrice;
+        Title("Checkout", color_, &session.restaurant().name).render(out);
+        ui::rule(out, ui::Rule::Middle);
+        for (const auto& row : orderRows(session.cart().lines(), ui::kContentWidth, color_)) {
+            ui::row(out, row);
+        }
+        ui::rule(out, ui::Rule::Middle);
+        ui::row(out, ui::amountRow("Subtotal", ui::formatPrice(subtotal), ui::kContentWidth, color_));
+        ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(deliveryFee), ui::kContentWidth, color_));
+        ui::row(out, ui::amountRow("Total without rose", ui::formatPrice(totalWithoutRose), ui::kContentWidth, color_));
+        ui::rule(out, ui::Rule::Middle);
+        ui::row(out, ui::styled("Add a rose to your delivery?", ui::Style::Bold, color_));
+        ui::row(out, ui::amountRow("Rose add-on (optional)", "+" + ui::formatPrice(DeliveryApp::kRosePrice), ui::kContentWidth, color_));
+        ui::row(out, ui::amountRow("Total with rose", ui::formatPrice(totalWithRose), ui::kContentWidth, color_));
+        ui::rule(out, ui::Rule::Bottom);
+    }
+
+private:
+    const DeliveryApp& app_;
+    bool color_;
+};
+
 }  // namespace
 
 DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize, bool color)
@@ -133,6 +166,11 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     auto menuPanel = std::make_unique<MenuPanel>(session_, feedback_, color_, pageSize_);
     menuPanel_ = menuPanel.get();
     menuScreen_.addComponent(std::move(menuPanel));
+
+    checkoutScreen_.addComponent(std::make_unique<CheckoutView>(*this, color_));
+    checkoutScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{"y  Add rose (+$50) and pay    n  Pay without rose    b  Back"},
+        "Checkout > "));
 
     receiptScreen_.addComponent(std::make_unique<Title>("Receipt", color_, &receipt_.restaurant));
     receiptScreen_.addComponent(std::make_unique<ReceiptView>(receipt_, color_));
@@ -173,15 +211,19 @@ void DeliveryApp::setMessage(std::string message, ui::Style style) {
     feedback_ = {std::move(message), style};
 }
 
-void DeliveryApp::checkout() {
+void DeliveryApp::checkout(bool addRose) {
     const Restaurant restaurant = session_.restaurant();
     std::vector<CartLine> lines = session_.cart().lines();
     const int deliveryFee = restaurant.deliveryFee;
-    const int total = session_.cart().total() + deliveryFee;
+    const int roseFee = addRose ? kRosePrice : 0;
+    const std::string note = addRose
+        ? "\xE8\xAE\x93\xE8\x8A\xB1\xE4\xBB\xA3\xE6\x9B\xBF\xE6\x88\x91\xE9\x99\xAA\xE5\x9C\xA8\xE4\xBD\xA0\xE6\x97\x81\xE9\x82\x8A"
+        : "\xE4\xB8\x80\xE5\x80\x8B\xE4\xBA\xBA\xE4\xB9\x9F\xE8\xA6\x81\xE5\xA5\xBD\xE5\xA5\xBD\xE7\x94\x9F\xE6\xB4\xBB";
+    const int total = session_.cart().total() + deliveryFee + roseFee;
     const int number = session_.placeOrder();
     const std::string code = makeOrderCode(restaurant.id, number);
-    history_.add(OrderRecord{number, code, restaurant, lines, total, deliveryFee});
-    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee};
+    history_.add(OrderRecord{number, code, restaurant, lines, total, deliveryFee, roseFee, note});
+    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee, roseFee, note};
     showPage(Page::Receipt);
 }
 
@@ -213,6 +255,7 @@ void DeliveryApp::render(std::ostream& out) const {
     switch (page_) {
         case Page::Restaurants: screen_.render(out); break;
         case Page::Menu: menuScreen_.render(out); break;
+        case Page::Checkout: checkoutScreen_.render(out); break;
         case Page::Receipt: receiptScreen_.render(out); break;
         case Page::Help: helpScreen_.render(out); break;
         case Page::Qr: renderPhoneMenu(out); break;

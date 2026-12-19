@@ -14,7 +14,8 @@
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
-    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin };
+    static constexpr int kRosePrice = 50;
+    enum class Page { Restaurants, Menu, Checkout, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
     DeliveryApp(const DeliveryApp&) = delete;
@@ -52,7 +53,7 @@ public:
     Language language() const { return language_; }
     void setLanguage(Language lang) { language_ = lang; }
     const Panel& screen() const { return screen_; }
-    void checkout();
+    void checkout(bool addRose = false);
     // Throws std::length_error if the menu cannot fit on the phone menu screen.
     void showPhoneMenu();
     void render(std::ostream& out) const;
@@ -75,6 +76,7 @@ private:
     int pageSize_;
     Panel screen_;
     Panel menuScreen_;
+    Panel checkoutScreen_;
     Panel receiptScreen_;
     Panel helpScreen_;
     Panel historyScreen_;

@@ -42,6 +42,7 @@ private:
     MenuLoader loadMenu_;
     DeliveryApp::Page beforeHelp_ = DeliveryApp::Page::Restaurants;
     DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
+    DeliveryApp::Page beforeCheckout_ = DeliveryApp::Page::Menu;
     bool menuOpenedFromSpin_ = false;
 };
 

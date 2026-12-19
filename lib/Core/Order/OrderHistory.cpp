@@ -54,3 +54,10 @@ const OrderRecord* OrderHistory::findByCode(std::string_view code) const {
     }
     return nullptr;
 }
+
+const OrderRecord* OrderHistory::findLatestByRestaurantId(int restaurantId) const {
+    for (auto it = records_.rbegin(); it != records_.rend(); ++it) {
+        if (it->restaurant.id == restaurantId) return &(*it);
+    }
+    return nullptr;
+}

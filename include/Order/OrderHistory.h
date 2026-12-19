@@ -23,6 +23,8 @@ struct OrderRecord {
     std::vector<CartLine> lines;
     int total = 0;
     int deliveryFee = 0;
+    int roseFee = 0;
+    std::string note;
 
     /// @return Total number of portions across all lines in this order.
     int itemCount() const;
@@ -55,6 +57,9 @@ public:
 
     /// @brief Finds an order by its code, matching ASCII letters ignoring case.
     const OrderRecord* findByCode(std::string_view code) const;
+
+    /// @brief Finds the most recent order placed at the given restaurant ID.
+    const OrderRecord* findLatestByRestaurantId(int restaurantId) const;
 
 private:
     std::vector<OrderRecord> records_;  ///< Stored oldest first.

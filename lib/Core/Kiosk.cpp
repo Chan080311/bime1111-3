@@ -80,6 +80,18 @@ std::string join(const std::vector<std::string>& parts, const char* separator) {
     return result;
 }
 
+std::string lastOrderReminder(const OrderRecord& order) {
+    std::vector<std::string> items;
+    items.reserve(order.lines.size() + (order.roseFee > 0 ? 1u : 0u));
+    for (const auto& line : order.lines) {
+        std::string entry = std::to_string(line.quantity) + ui::kTimes + line.name;
+        if (!line.note.empty()) entry += " (#" + line.note + ")";
+        items.push_back(std::move(entry));
+    }
+    if (order.roseFee > 0) items.push_back("Rose add-on");
+    return "Last order (" + order.code + "): " + join(items, ", ") + ". Type again to reorder.";
+}
+
 bool oneEditApart(std::string_view shorter, std::string_view longer) {
     if (longer.size() - shorter.size() > 1) return false;
     const auto diff = std::mismatch(shorter.begin(), shorter.end(), longer.begin());
@@ -155,7 +167,11 @@ bool Kiosk::handle(const std::string& line) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
         else if (single && command == "pay") {
             if (app_.session().cart().empty()) app_.setMessage("Add an item before checking out.", Style::Error);
-            else { app_.checkout(); app_.setMessage("Your order is confirmed.", Style::Success); }
+            else {
+                beforeCheckout_ = DeliveryApp::Page::Spin;
+                app_.showPage(DeliveryApp::Page::Checkout);
+                app_.setMessage("Would you like to add a rose ($" + std::to_string(DeliveryApp::kRosePrice) + ") to your delivery?");
+            }
         } else if (single && command == "u") {
             app_.setMessage(app_.session().cart().undo() ? "Undid the last add." : "There is nothing to undo.", Style::Success);
         }
@@ -207,6 +223,20 @@ bool Kiosk::handle(const std::string& line) {
         beforeHelp_ = app_.page();
         app_.showPage(DeliveryApp::Page::Help);
         app_.setMessage("");
+    } else if (app_.page() == DeliveryApp::Page::Checkout) {
+        if (single && (command == "y" || command == "yes")) {
+            app_.checkout(true);
+            app_.setMessage("Your order is confirmed with a rose.", Style::Success);
+        } else if (single && (command == "n" || command == "no")) {
+            app_.checkout(false);
+            app_.setMessage("Your order is confirmed.", Style::Success);
+        } else if (single && command == "b") {
+            app_.showPage(beforeCheckout_);
+            app_.setMessage(beforeCheckout_ == DeliveryApp::Page::Spin ? "Back to spin." : "Back to menu.");
+        } else {
+            app_.setMessage("Enter y to add a rose ($" + std::to_string(DeliveryApp::kRosePrice) +
+                            "), n to skip, or b to go back.", Style::Warning);
+        }
     } else if (app_.page() == DeliveryApp::Page::HistoryDetail) {
         if (command.empty() || (single && (command == "b" || command == "history"))) {
             app_.showPage(DeliveryApp::Page::History);
@@ -464,6 +494,9 @@ void Kiosk::openRestaurant(int id, bool preserveCart) {
     app_.showPage(DeliveryApp::Page::Menu);
     if (menu.empty()) {
         app_.setMessage("This restaurant has no menu yet. Type b to go back.", Style::Warning);
+    } else if (const OrderRecord* last = app_.history().findLatestByRestaurantId(id);
+               last && (!last->lines.empty() || last->roseFee > 0)) {
+        app_.setMessage(lastOrderReminder(*last), Style::Warning);
     } else {
         app_.setMessage("Choose an item by typing its code.");
     }
@@ -489,12 +522,47 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
     } else if (single && command == "u") {
         if (session.cart().undo()) app_.setMessage("Undid the last add.", Style::Success);
         else app_.setMessage("There is nothing to undo.", Style::Error);
+    } else if (single && command == "again") {
+        const OrderRecord* last = app_.history().findLatestByRestaurantId(session.restaurant().id);
+        if (!last || last->lines.empty()) {
+            app_.setMessage("No previous order at this restaurant yet.", Style::Error);
+            return;
+        }
+        std::vector<std::string> added;
+        std::vector<std::string> problems;
+        for (const auto& prev : last->lines) {
+            const MenuItem* item = session.menu().find(prev.code);
+            if (!item) {
+                problems.push_back("No item " + prev.code + ".");
+                continue;
+            }
+            try {
+                session.cart().add(*item, prev.quantity, prev.note);
+                std::string entry = std::to_string(prev.quantity) + ui::kTimes + item->name;
+                if (!prev.note.empty()) entry += " (#" + prev.note + ")";
+                added.push_back(std::move(entry));
+            } catch (const std::invalid_argument& e) {
+                problems.push_back(std::string(e.what()) + ".");
+            }
+        }
+        const std::string additions = added.empty()
+            ? ""
+            : "Added last order (" + last->code + "): " + join(added, ", ") + ".";
+        if (problems.empty() && !added.empty()) {
+            app_.setMessage(additions, Style::Success);
+        } else if (!problems.empty()) {
+            app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
+                            added.empty() ? Style::Error : Style::Warning);
+        } else {
+            app_.setMessage("No previous order at this restaurant yet.", Style::Error);
+        }
     } else if (single && command == "pay") {
         if (session.cart().empty()) {
             app_.setMessage("Add an item before checking out.", Style::Error);
         } else {
-            app_.checkout();
-            app_.setMessage("Your order is confirmed.", Style::Success);
+            beforeCheckout_ = DeliveryApp::Page::Menu;
+            app_.showPage(DeliveryApp::Page::Checkout);
+            app_.setMessage("Would you like to add a rose ($" + std::to_string(DeliveryApp::kRosePrice) + ") to your delivery?");
         }
     } else if (single && command == "qr") {
         if (session.menu().empty()) {

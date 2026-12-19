@@ -108,8 +108,17 @@ void HistoryDetailView::render(std::ostream& out) const {
     for (const auto& row : orderRows(record_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(record_.deliveryFee), ui::kContentWidth, color_));
+    if (record_.roseFee > 0) {
+        ui::row(out, ui::amountRow("Rose add-on", ui::formatPrice(record_.roseFee), ui::kContentWidth, color_));
+    }
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(record_.total), ui::kContentWidth, color_));
+    if (!record_.note.empty()) {
+        ui::rule(out, ui::Rule::Middle);
+        for (const auto& line : ui::wrap("Note: " + record_.note, ui::kContentWidth)) {
+            ui::row(out, ui::styled(line, ui::Style::Dim, color_));
+        }
+    }
     ui::rule(out, ui::Rule::Bottom);
 }
 
@@ -132,9 +141,11 @@ public:
         std::map<std::string, int> categorySpending;
         int totalSpent = 0;
         int deliveryFees = 0;
+        int roseFees = 0;
         for (const auto& order : history_.newestFirst()) {
             totalSpent += order.total;
             deliveryFees += order.deliveryFee;
+            roseFees += order.roseFee;
             for (const auto& line : order.lines) {
                 const std::string category = line.category.empty() ? "Uncategorized" : line.category;
                 categorySpending[category] += line.subtotal();
@@ -157,6 +168,9 @@ public:
                                        amountAndShare(entry.second), ui::kContentWidth, color_));
         }
         ui::row(out, ui::amountRow("Delivery fee", amountAndShare(deliveryFees), ui::kContentWidth, color_));
+        if (roseFees > 0) {
+            ui::row(out, ui::amountRow("Rose add-on", amountAndShare(roseFees), ui::kContentWidth, color_));
+        }
         ui::rule(out, ui::Rule::Bottom);
     }
 

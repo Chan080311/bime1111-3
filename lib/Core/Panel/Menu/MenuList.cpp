@@ -145,7 +145,16 @@ void ReceiptView::render(std::ostream& out) const {
     for (const auto& row : orderRows(receipt_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(receipt_.deliveryFee), ui::kContentWidth, color_));
+    if (receipt_.roseFee > 0) {
+        ui::row(out, ui::amountRow("Rose add-on", ui::formatPrice(receipt_.roseFee), ui::kContentWidth, color_));
+    }
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
+    if (!receipt_.note.empty()) {
+        ui::rule(out, ui::Rule::Middle);
+        for (const auto& line : ui::wrap("Note: " + receipt_.note, ui::kContentWidth)) {
+            ui::row(out, ui::styled(line, ui::Style::Dim, color_));
+        }
+    }
     ui::rule(out, ui::Rule::Bottom);
 }
