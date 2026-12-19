@@ -1,0 +1,71 @@
+# Builds and tests every push and pull request, so a change that breaks the
+# build, a test or a course rule shows a red X before it is merged.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.compiler }} build and tests
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: g++
+            # Warnings are errors here: an unused variable today is a bug tomorrow.
+            cxxflags: -std=c++17 -O2 -Wall -Wextra -pedantic-errors -Werror
+          - compiler: clang++
+            cxxflags: -std=c++17 -O2 -Wall -Wextra -pedantic-errors
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install gtest
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev clang
+
+      - name: Course rule check
+        # A violation scores zero for the whole team. Non-ASCII in sources only
+        # warns locally, but it breaks Windows builds, so CI fails on it.
+        run: |
+          sh tools/check_rules.sh | tee rules.txt
+          if grep -q WARNING rules.txt; then
+            echo "::error::Non-ASCII characters in source files: write them as \\x escapes"
+            exit 1
+          fi
+
+      - name: Build main
+        run: make -j"$(nproc)" CXX=${{ matrix.compiler }} CXXFLAGS="${{ matrix.cxxflags }}" main
+
+      - name: Unit tests
+        run: make -j"$(nproc)" CXX=${{ matrix.compiler }} CXXFLAGS="${{ matrix.cxxflags }}" test
+
+      - name: Smoke test
+        run: sh tools/smoke.sh
+
+      - name: Plain output has no escape codes
+        run: |
+          out=$(printf '107\nA1x2\npay\n\nq\n' | ./main --no-clear --no-color)
+          if printf '%s' "$out" | grep -q "$(printf '\033')"; then
+            echo "::error::--no-clear --no-color output contains ESC bytes"
+            exit 1
+          fi
+
+  cmake:
+    name: CMake build and ctest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install gtest
+        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
+      - name: Configure
+        run: cmake -S . -B build
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

@@ -30,6 +30,9 @@ private:
     void handleHistoryCommand(const std::string& line);
     void openHistory();
     void openRestaurant(int id, bool preserveCart = false);
+    void switchLanguage(const std::string& line);
+    /// The menu of @p id from the loader, translated to the current language.
+    Menu menuFor(int id) const;
     void addOrderLine(const std::string& line);
     void recommendCombo(const std::string& line);
     void refreshSpinChoices();

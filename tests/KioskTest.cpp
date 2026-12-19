@@ -146,6 +146,32 @@ TEST_F(KioskTest, ResetsTheCartWithoutLeavingTheSpinner) {
     EXPECT_EQ(kiosk.message(), "Cart cleared.");
 }
 
+TEST_F(KioskTest, ComboRecommendsASetWithoutTouchingTheCart) {
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("combo 60"));
+    EXPECT_EQ(kiosk.message(), "Within $60: A1 B1 ($60). Type those codes to add them.");
+    EXPECT_TRUE(app.session().cart().empty());
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+
+    ASSERT_TRUE(kiosk.handle("COMBO 40"));
+    EXPECT_EQ(kiosk.message(), "Within $40: A1 ($35). Type those codes to add them.");
+    ASSERT_TRUE(kiosk.handle("combo 20"));
+    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $20.");
+    ASSERT_TRUE(kiosk.handle("combo 60 VEG"));  // No dish in the fake menu is tagged veg.
+    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $60.");
+
+    const std::string hint = "Enter combo AMOUNT, optionally with veg or mild, like combo 150 veg.";
+    for (const char* bad : {"combo", "combo abc", "combo 60 spicy", "combo 99999999999"}) {
+        ASSERT_TRUE(kiosk.handle(bad));
+        EXPECT_EQ(kiosk.message(), hint) << bad;
+    }
+    for (const char* outOfRange : {"combo -5", "combo 10001"}) {
+        ASSERT_TRUE(kiosk.handle(outOfRange));
+        EXPECT_EQ(kiosk.message(), "Enter a budget from $0 to $10000.") << outOfRange;
+    }
+    EXPECT_TRUE(app.session().cart().empty());
+}
+
 TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {
     ASSERT_TRUE(kiosk.handle("open 101"));
     ASSERT_TRUE(kiosk.handle("pay"));

@@ -195,8 +195,8 @@ TEST(OrderHistoryTest, FormatsSixCharCodesAndFindsOrdersNewestFirst) {
     EXPECT_TRUE(history.empty());
     EXPECT_EQ(history.findByCode("101A01"), nullptr);
 
-    history.add({1, makeOrderCode(101, 1), {101, "Alpha", 20, 42}, {{"A1", "Rice", 35, 2, "hot"}}, 70});
-    history.add({2, makeOrderCode(102, 2), {102, "Beta", 30, 45}, {{"B1", "Soup", 25, 1, ""}}, 25});
+    history.add({1, makeOrderCode(101, 1), {101, "Alpha", 20, 42}, {{"A1", "Rice", 35, 2, "hot", "Rice"}}, 70});
+    history.add({2, makeOrderCode(102, 2), {102, "Beta", 30, 45}, {{"B1", "Soup", 25, 1, "", "Soup"}}, 25});
 
     EXPECT_EQ(history.size(), 2u);
     EXPECT_EQ(history.newest().code, "102A02");

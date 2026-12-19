@@ -2,6 +2,7 @@
 #define FOODPANDA_DELIVERYAPP_H
 
 #include "Order/OrderHistory.h"
+#include "Menu/Language.h"
 #include "Panel/History/HistoryPanel.h"
 #include "Panel/Menu/MenuPanel.h"
 #include "Panel/Restaurant/RestaurantPanel.h"
@@ -48,6 +49,8 @@ public:
     bool colorEnabled() const { return color_; }
     void showPage(Page page) { page_ = page; }
     Page page() const { return page_; }
+    Language language() const { return language_; }
+    void setLanguage(Language lang) { language_ = lang; }
     const Panel& screen() const { return screen_; }
     void checkout();
     // Throws std::length_error if the menu cannot fit on the phone menu screen.
@@ -82,6 +85,7 @@ private:
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;
     Page page_ = Page::Restaurants;
+    Language language_ = Language::ZhTw;
 };
 
 #endif
