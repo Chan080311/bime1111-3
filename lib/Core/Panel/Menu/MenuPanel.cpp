@@ -50,6 +50,6 @@ MenuPanel::MenuPanel(const OrderSession& session, const Feedback& feedback, bool
         std::initializer_list<std::string_view>{
             "A1x2 B1 #note  Add    u  Undo    reset cart    coupon CODE / coupons",
             "pay  Check out    n / p  Pages    show 8  Page size    b  Back",
-            "qr  Phone menu    history    help / q"
+            "again  Reorder    qr  Phone menu    history    help / q"
         }, "Order > "));
 }
