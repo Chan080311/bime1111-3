@@ -1,6 +1,7 @@
 #ifndef FOODPANDA_DELIVERYAPP_H
 #define FOODPANDA_DELIVERYAPP_H
 
+#include "Order/Kitchen.h"
 #include "Order/OrderHistory.h"
 #include "Menu/Language.h"
 #include "Panel/History/HistoryPanel.h"
@@ -63,6 +64,7 @@ private:
     RestaurantData data_;
     OrderSession session_;
     OrderHistory history_;
+    KitchenQueue kitchen_;
     OrderRecord selectedHistoryOrder_;
     Receipt receipt_;
     std::vector<std::string> qrLines_;

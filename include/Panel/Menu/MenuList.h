@@ -48,6 +48,8 @@ struct Receipt {
     int number = 0;
     std::string code;
     int deliveryFee = 0;
+    int ordersAhead = 0;  ///< Orders the kitchen makes before this one.
+    int waitMinutes = 0;  ///< Estimated minutes until pick-up; 0 hides the line.
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.
