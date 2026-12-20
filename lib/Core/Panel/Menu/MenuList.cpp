@@ -141,6 +141,12 @@ void ReceiptView::render(std::ostream& out) const {
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::styled(heading, ui::Style::Bold, color_));
     ui::row(out, "Thank you for ordering!");
+    if (receipt_.waitMinutes > 0) {
+        const int ahead = receipt_.ordersAhead;
+        ui::row(out, "Pick-up number " + receipt_.code + ": ready in about " +
+                         std::to_string(receipt_.waitMinutes) + " min (" + std::to_string(ahead) +
+                         (ahead == 1 ? " order" : " orders") + " ahead)");
+    }
     ui::rule(out, ui::Rule::Middle);
     for (const auto& row : orderRows(receipt_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);

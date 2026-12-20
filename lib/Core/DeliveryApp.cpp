@@ -181,7 +181,9 @@ void DeliveryApp::checkout() {
     const int number = session_.placeOrder();
     const std::string code = makeOrderCode(restaurant.id, number);
     history_.add(OrderRecord{number, code, restaurant, lines, total, deliveryFee});
-    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee};
+    const KitchenTicket ticket = kitchen_.enqueue(lines);
+    receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
+                       ticket.ordersAhead, ticket.waitMinutes};
     showPage(Page::Receipt);
 }
 
