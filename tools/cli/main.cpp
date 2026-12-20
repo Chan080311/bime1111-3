@@ -48,10 +48,12 @@ int main(int argc, char* argv[]) {
         if (persist || seedDemo) {
             app.configureStorage("data/orders.csv", "data/draft_cart.csv", "data/sales_report.csv");
         }
+        Kiosk::MenuSaver saveMenu;
+        if (persist) saveMenu = [](int id, const Menu& menu) { saveMenuData(menuPathFor(id), menu); };
         Kiosk kiosk(app,
                     [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); },
                     [](int id) { return getDealsOrEmpty(dealPathFor(id)); },
-                    [](int id, const Menu& menu) { saveMenuData(menuPathFor(id), menu); });
+                    saveMenu);
         kiosk.run(std::cin, std::cout, clearScreen);
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';

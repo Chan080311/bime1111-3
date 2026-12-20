@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,鍋 Hot pot,沙茶牛肉鍋 Satay beef,220,no,hot
-A2,鍋 Hot pot,泡菜豬肉鍋 Kimchi pork,210,no,hot
-A3,鍋 Hot pot,蔬菜豆腐鍋 Veg tofu,180,no,veg
-B1,料 Toppings,手工魚餃 Fish dumpling,45,no,
-B2,料 Toppings,凍豆腐 Frozen tofu,35,no,veg
-B3,料 Toppings,王子麵 Instant noodles,25,yes,
+code,category,name,price,soldOut,tags,stock
+A1,鍋 Hot pot,沙茶牛肉鍋 Satay beef,220,no,hot,30
+A2,鍋 Hot pot,泡菜豬肉鍋 Kimchi pork,210,no,hot,30
+A3,鍋 Hot pot,蔬菜豆腐鍋 Veg tofu,180,no,veg,30
+B1,料 Toppings,手工魚餃 Fish dumpling,45,no,,30
+B2,料 Toppings,凍豆腐 Frozen tofu,35,no,veg,30
+B3,料 Toppings,王子麵 Instant noodles,25,yes,,0

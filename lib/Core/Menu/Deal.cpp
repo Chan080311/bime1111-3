@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <stdexcept>
 
 namespace {
@@ -74,6 +75,9 @@ Menu withDeals(const Menu& menu, const std::vector<Deal>& deals) {
         if (menu.find(deal.code)) continue;
         MenuItem set{deal.code, kSetMealCategory, deal.name + " (", deal.price, false, {}};
         bool known = true, allVeg = true, anyHot = false;
+
+        set.stock = MenuItem::kMaxStock;
+        std::map<std::string, int> required;
         for (std::size_t i = 0; i < deal.items.size() && known; ++i) {
             const MenuItem* dish = menu.find(deal.items[i]);
             if (!dish) {
@@ -81,12 +85,15 @@ Menu withDeals(const Menu& menu, const std::vector<Deal>& deals) {
                 break;
             }
             set.name += (i ? "+" : "") + dish->code;
-            set.soldOut = set.soldOut || dish->soldOut;
+            set.components.push_back(dish->code);
+            set.soldOut = set.soldOut || dish->soldOut || dish->stock == 0;
+            set.stock = std::min(set.stock, dish->stock / ++required[dish->code]);
             allVeg = allVeg && hasTag(*dish, "veg");
             anyHot = anyHot || hasTag(*dish, "hot");
         }
         if (!known) continue;
         set.name += ")";
+        set.soldOut = set.soldOut || set.stock == 0;
         if (allVeg) set.tags.push_back("veg");
         if (anyHot) set.tags.push_back("hot");
         items.push_back(set);

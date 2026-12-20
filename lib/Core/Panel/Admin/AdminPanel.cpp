@@ -52,17 +52,17 @@ void AdminView::render(std::ostream& out) const {
     }
 
     ui::row(out, ui::styled(text::padRight("Code", 6) + text::padRight("Dish", 42) +
-                                text::padLeft("Price", 10) + "  " + text::padLeft("Status", 12),
+                                text::padLeft("Price", 10) + "  " + text::padLeft("Stock", 8) + "  " + text::padLeft("Status", 12),
                             ui::Style::Bold, color_));
     for (const auto& item : state_.menu.items()) {
         const std::string codeCol = text::padRight(ui::clip(item.code, 5), 6);
         const std::string nameCol = text::padRight(ui::clip(item.name, 40), 42);
         const std::string priceCol = text::padLeft(ui::formatPrice(item.price), 10);
-        const std::string statusText = item.soldOut ? "SOLD OUT" : "IN STOCK";
+        const std::string statusText = (item.soldOut || item.stock == 0) ? "SOLD OUT" : "IN STOCK";
         const std::string statusCol = text::padLeft(statusText, 12);
-        const ui::Style statusStyle = item.soldOut ? ui::Style::Error : ui::Style::Success;
+        const ui::Style statusStyle = (item.soldOut || item.stock == 0) ? ui::Style::Error : ui::Style::Success;
         ui::row(out, ui::styled(codeCol, ui::Style::Bold, color_) + nameCol +
-                         priceCol + "  " + ui::styled(statusCol, statusStyle, color_));
+                         priceCol + "  " + text::padLeft(std::to_string(item.stock), 8) + "  " + ui::styled(statusCol, statusStyle, color_));
     }
     ui::rule(out, ui::Rule::Bottom);
 }

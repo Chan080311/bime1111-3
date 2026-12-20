@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,飯 Bento,招牌雞腿飯 House chicken bento,125,no,
-A2,飯 Bento,滷排骨飯 Braised pork bento,120,no,
-A3,飯 Bento,烤鯖魚飯 Grilled mackerel rice,135,no,
-B1,菜 Sides,味噌湯 Miso soup,35,no,veg
-B2,菜 Sides,貢丸湯 Meatball soup,40,no,
-B3,菜 Sides,燙青菜 Blanched greens,45,no,veg
+code,category,name,price,soldOut,tags,stock
+A1,飯 Bento,招牌雞腿飯 House chicken bento,125,no,,30
+A2,飯 Bento,滷排骨飯 Braised pork bento,120,no,,30
+A3,飯 Bento,烤鯖魚飯 Grilled mackerel rice,135,no,,30
+B1,菜 Sides,味噌湯 Miso soup,35,no,veg,30
+B2,菜 Sides,貢丸湯 Meatball soup,40,no,,30
+B3,菜 Sides,燙青菜 Blanched greens,45,no,veg,30

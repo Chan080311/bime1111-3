@@ -66,7 +66,7 @@ void assertFrameWidth80(const std::string& screen) {
         if (line.size() >= 2 &&
             static_cast<unsigned char>(line[0]) == 0xE2 &&
             static_cast<unsigned char>(line[1]) == 0x94) {
-            EXPECT_EQ(text::displayWidth(line), 80) << "Uneven row: " << line;
+            EXPECT_EQ(text::displayWidth(line), ui::kWidth) << "Uneven row: " << line;
             ++framedRows;
         }
     }

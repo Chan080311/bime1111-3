@@ -1,8 +1,8 @@
-code,category,name,price,soldOut,tags
-A1,飯類 Rice,滷肉飯 Braised pork rice,35,no,
-A2,飯類 Rice,雞腿飯 Chicken leg rice,95,no,hot
-A3,飯類 Rice,排骨飯 Pork chop rice,90,yes,
-B1,湯品 Soup,貢丸湯 Meatball soup,30,no,
-B2,湯品 Soup,味噌湯 Miso soup,25,no,veg
-C1,小菜 Sides,燙青菜 Blanched greens,40,no,veg
-C2,小菜 Sides,滷蛋 Braised egg,15,no,
+code,category,name,price,soldOut,tags,stock
+A1,飯類 Rice,滷肉飯 Braised pork rice,35,no,,30
+A2,飯類 Rice,雞腿飯 Chicken leg rice,95,no,hot,30
+A3,飯類 Rice,排骨飯 Pork chop rice,90,yes,,0
+B1,湯品 Soup,貢丸湯 Meatball soup,30,no,,30
+B2,湯品 Soup,味噌湯 Miso soup,25,no,veg,30
+C1,小菜 Sides,燙青菜 Blanched greens,40,no,veg,30
+C2,小菜 Sides,滷蛋 Braised egg,15,no,,30

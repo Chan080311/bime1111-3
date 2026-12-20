@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,咖啡 Coffee,美式咖啡 Americano,90,no,
-A2,咖啡 Coffee,拿鐵 Latte,110,no,
-A3,咖啡 Coffee,手沖咖啡 Pour over,150,no,
-B1,甜點 Sweets,奶油司康 Butter scone,65,no,veg
-B2,甜點 Sweets,檸檬磅蛋糕 Lemon cake,75,no,veg
-B3,甜點 Sweets,肉桂捲 Cinnamon roll,70,no,veg
+code,category,name,price,soldOut,tags,stock
+A1,咖啡 Coffee,美式咖啡 Americano,90,no,,30
+A2,咖啡 Coffee,拿鐵 Latte,110,no,,30
+A3,咖啡 Coffee,手沖咖啡 Pour over,150,no,,30
+B1,甜點 Sweets,奶油司康 Butter scone,65,no,veg,30
+B2,甜點 Sweets,檸檬磅蛋糕 Lemon cake,75,no,veg,30
+B3,甜點 Sweets,肉桂捲 Cinnamon roll,70,no,veg,30

@@ -1,5 +1,5 @@
-code,category,name,price,soldOut,tags
-A1,Dumplings,Pork dumplings (10),80,no,
-A2,Dumplings,Leek and pork dumplings (10),85,no,
-A3,Dumplings,Vegetable dumplings (10),75,no,veg
-B1,Soup,Hot and sour soup,40,no,hot
+code,category,name,price,soldOut,tags,stock
+A1,Dumplings,Pork dumplings (10),80,no,,30
+A2,Dumplings,Leek and pork dumplings (10),85,no,,30
+A3,Dumplings,Vegetable dumplings (10),75,no,veg,30
+B1,Soup,Hot and sour soup,40,no,hot,30

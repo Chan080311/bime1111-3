@@ -175,7 +175,7 @@ TEST_F(KioskLanguageTest, LanguageCommandWorksOnTheSpinner) {
                             Language::En).find(choice.item.code)->name);
 }
 
-// Every real menu, in every language and both color modes, fits 80 columns.
+// Every real menu, in every language and both color modes, fits the configured screen width.
 TEST(LanguageDataTest, EveryTranslatedMenuFitsTheScreen) {
     for (const bool color : {false, true}) {
         DeliveryApp app(getRestaurantData(), 8, color);
@@ -190,9 +190,9 @@ TEST(LanguageDataTest, EveryTranslatedMenuFitsTheScreen) {
                 for (std::string line; std::getline(rows, line);) {
                     SCOPED_TRACE(line);
                     const int width = text::displayWidth(line);
-                    EXPECT_LE(width, 80);
+                    EXPECT_LE(width, ui::kWidth);
                     if (line.compare(0, 2, "\xE2\x94") == 0) {
-                        EXPECT_EQ(width, 80);
+                        EXPECT_EQ(width, ui::kWidth);
                     }
                 }
                 ASSERT_TRUE(kiosk.handle("b"));

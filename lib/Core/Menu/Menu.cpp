@@ -23,6 +23,8 @@ Menu::Menu(const std::vector<MenuItem>& items) {
         if (!isItemCode(item.code)) throw std::invalid_argument("Bad menu code: '" + item.code + "'");
         if (item.name.empty()) throw std::invalid_argument("Empty name for menu code " + item.code);
         if (item.price < 0) throw std::invalid_argument("Negative price for menu code " + item.code);
+        if (item.stock < 0 || item.stock > MenuItem::kMaxStock)
+            throw std::invalid_argument("Stock must be 0..999999 for " + item.code);
         MenuItem copy = item;
         copy.code = normalizeItemCode(item.code);
         for (const MenuItem& existing : items_) {

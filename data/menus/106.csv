@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,蔬 Veg,香菇滷飯 Mushroom rice,95,no,veg
-A2,蔬 Veg,麻醬麵 Sesame noodles,100,no,veg
-A3,蔬 Veg,麻辣豆腐鍋 Spicy tofu pot,160,no,hot;veg
-B1,小菜 Sides,燙青菜 Blanched greens,45,no,veg
-B2,小菜 Sides,滷豆干 Braised tofu,35,no,veg
-B3,小菜 Sides,紫菜蛋花湯 Seaweed soup,40,no,veg
+code,category,name,price,soldOut,tags,stock
+A1,蔬 Veg,香菇滷飯 Mushroom rice,95,no,veg,30
+A2,蔬 Veg,麻醬麵 Sesame noodles,100,no,veg,30
+A3,蔬 Veg,麻辣豆腐鍋 Spicy tofu pot,160,no,hot;veg,30
+B1,小菜 Sides,燙青菜 Blanched greens,45,no,veg,30
+B2,小菜 Sides,滷豆干 Braised tofu,35,no,veg,30
+B3,小菜 Sides,紫菜蛋花湯 Seaweed soup,40,no,veg,30

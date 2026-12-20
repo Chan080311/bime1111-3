@@ -54,6 +54,7 @@ public:
      * @throws std::logic_error if the cart is empty.
      */
     int placeOrder();
+    int nextOrderNumber() const { return nextOrderNumber_; }
 
 private:
     bool open_ = false;

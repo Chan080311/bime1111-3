@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,奶茶 Milk tea,珍珠奶茶 Pearl milk tea,65,no,
-A2,奶茶 Milk tea,烏龍奶茶 Oolong milk tea,65,no,
-A3,奶茶 Milk tea,黑糖鮮奶 Brown sugar milk,75,no,
-B1,飲品 Drinks,冬瓜茶 Winter melon tea,55,no,
-B2,飲品 Drinks,檸檬綠茶 Lemon green tea,55,no,
-B3,飲品 Drinks,豆漿 Soy milk,45,no,
+code,category,name,price,soldOut,tags,stock
+A1,奶茶 Milk tea,珍珠奶茶 Pearl milk tea,65,no,,30
+A2,奶茶 Milk tea,烏龍奶茶 Oolong milk tea,65,no,,30
+A3,奶茶 Milk tea,黑糖鮮奶 Brown sugar milk,75,no,,30
+B1,飲品 Drinks,冬瓜茶 Winter melon tea,55,no,,30
+B2,飲品 Drinks,檸檬綠茶 Lemon green tea,55,no,,30
+B3,飲品 Drinks,豆漿 Soy milk,45,no,,30
