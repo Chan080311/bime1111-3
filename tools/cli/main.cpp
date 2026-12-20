@@ -1,6 +1,7 @@
 #include "DeliveryApp.h"
 #include "GetRestaurantData.h"
 #include "Kiosk.h"
+#include "Menu/Deal.h"
 #include "Menu/GetMenuData.h"
 #include "Menu/Language.h"
 
@@ -33,7 +34,8 @@ int main(int argc, char* argv[]) {
     try {
         DeliveryApp app(getRestaurantData(), 5, color);
         app.setLanguage(initialLang);
-        Kiosk kiosk(app, [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); });
+        Kiosk kiosk(app, [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); },
+                    [](int id) { return getDealsOrEmpty(dealPathFor(id)); });
         kiosk.run(std::cin, std::cout, clearScreen);
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';
