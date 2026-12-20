@@ -1,6 +1,6 @@
 /**
  * @file GetMenuData.h
- * @brief Reads a restaurant's menu from data/menus/<id>.csv.
+ * @brief Reads and saves a restaurant's menu in data/menus/<id>.csv.
  *
  * File format (UTF-8, first line is a header and is skipped):
  * @verbatim
@@ -33,5 +33,11 @@ Menu getMenuData(const std::string& path);
  * @throws std::runtime_error if the file exists but is invalid.
  */
 Menu getMenuDataOrEmpty(const std::string& path);
+
+/**
+ * @brief Atomically writes @p menu to @p path in the standard menu CSV format.
+ * @throws std::runtime_error if the file cannot be written.
+ */
+void saveMenuData(const std::string& path, const Menu& menu);
 
 #endif

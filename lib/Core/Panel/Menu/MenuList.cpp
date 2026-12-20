@@ -128,7 +128,25 @@ void CartView::render(std::ostream& out) const {
     out << ui::amountRow(ui::styled("Your cart", ui::Style::Bold, color_),
                      std::to_string(count) + (count == 1 ? " item" : " items"), kCartContentWidth, color_)
         << '\n';
-    out << ui::amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << "\n\n";
+    out << ui::amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << '\n';
+    if (session_ && session_->coupon()) {
+        const auto& coupon = *session_->coupon();
+        const auto disc = session_->currentDiscount();
+        if (disc.totalSaved() > 0) {
+            out << ui::amountRow(
+                       ui::styled("Coupon " + coupon.code, ui::Style::Success, color_),
+                       "-" + ui::formatPrice(disc.totalSaved()), kCartContentWidth, color_)
+                << '\n';
+        } else {
+            out << ui::styled(
+                       ui::clip("Coupon " + coupon.code + " ($" +
+                                    std::to_string(coupon.minSubtotal) + "+)",
+                                kCartContentWidth),
+                       ui::Style::Dim, color_)
+                << '\n';
+        }
+    }
+    out << '\n';
     if (cart_.empty()) out << ui::styled("Your cart is empty.", ui::Style::Dim, color_) << '\n';
     for (const auto& row : orderRows(cart_.lines(), kCartContentWidth, color_)) out << row << '\n';
 }
@@ -151,6 +169,13 @@ void ReceiptView::render(std::ostream& out) const {
     for (const auto& row : orderRows(receipt_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(receipt_.deliveryFee), ui::kContentWidth, color_));
+    if (receipt_.discount > 0) {
+        const std::string label = receipt_.couponCode.empty()
+            ? "Coupon discount"
+            : "Coupon (" + receipt_.couponCode + ")";
+        ui::row(out, ui::amountRow(label, "-" + ui::formatPrice(receipt_.discount),
+                                   ui::kContentWidth, color_));
+    }
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
     ui::rule(out, ui::Rule::Bottom);

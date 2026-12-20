@@ -4,11 +4,12 @@
 #include "Qr/QrCode.h"
 #include "Util/TextWidth.h"
 
+#include <algorithm>
 #include <memory>
-#include <stdexcept>
-#include <utility>
 #include <random>
 #include <sstream>
+#include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -20,31 +21,25 @@ public:
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Browse restaurants");
         ui::row(out, "ID / open ID       Open a menu by restaurant ID");
-        ui::row(out, "n / p              Next / previous page");
-        ui::row(out, "show 1..8          Set items shown per page");
-        ui::row(out, "fee 30             Set the maximum delivery fee in dollars");
-        ui::row(out, "rating 4.5         Set the minimum rating in stars (e.g. 45 also works)");
-        ui::row(out, "sort id|fee|rating Change the sort order");
-        ui::row(out, "clear              Clear the filters");
-        ui::row(out, "history / stats    View past orders / sales analytics chart");
-        ui::row(out, "resume             Continue an unfinished cart saved to CSV");
+        ui::row(out, "n / p / show 1..8  Pages / set items shown per page");
+        ui::row(out, "fee 30 / rating 4.5  Filter by max delivery fee / min rating");
+        ui::row(out, "sort id|fee|rating / clear  Change sort order / clear filters");
+        ui::row(out, "history / stats    View past orders / sales & peak-hour chart");
+        ui::row(out, "resume / last / fav  Continue draft / reorder last / top favorites");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Order from a menu");
         ui::row(out, "A1x2 B1 #no ice    Add items (x2 or *2 for quantity, # for a note)");
-        ui::row(out, "u / pay            Undo the last add / check out (saved to CSV)");
-        ui::row(out, "reset cart         Clear the cart (menu or spinner)");
-        ui::row(out, "qr / b             Phone menu / back to the restaurants");
-        ui::row(out, "n / p              Next / previous menu page");
+        ui::row(out, "coupon CODE / coupons  Apply a discount code (or coupon clear)");
+        ui::row(out, "u / reset cart / pay  Undo / clear cart / check out (saved to CSV)");
+        ui::row(out, "qr / b / n / p     Phone menu / back / next or prev menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
         ui::rule(out, ui::Rule::Middle);
-        heading(out, "Order history & analytics");
+        heading(out, "Order history, analytics & merchant admin");
         ui::row(out, "101A01 / reorder   View order details or load a past order into cart");
-        ui::row(out, "n / p / b          Next / previous page / go back");
         ui::row(out, "grand total        View total spending and item breakdown");
-        ui::row(out, "stats [ID] / export  View sales chart or export ranking to CSV");
-        ui::rule(out, ui::Rule::Middle);
-        heading(out, "Owner command");
+        ui::row(out, "stats [ID] / export  View sales & peak-hour chart or export CSV");
+        ui::row(out, "admin              Merchant panel (PIN 1234): price & soldout edits");
         ui::row(out, "update ID FEE RATING   Change a delivery fee and rating (0 to 50)");
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, "help / ?  Show these commands    q  Quit (auto-saves active cart)");
@@ -164,6 +159,24 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
             "stats ID  Filter restaurant    all  All restaurants    export  Save CSV",
             "history  Order log    b / Enter  Back    q  Quit"
         }, "Stats > "));
+
+    adminScreen_.addComponent(std::make_unique<Title>("Merchant admin", color_));
+    adminScreen_.addComponent(std::make_unique<AdminView>(data_, adminState_, color_));
+    adminScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{
+            "open ID  Select store    price A1 50  Edit price    soldout A1  Toggle stock",
+            "lock  Lock admin    b  Back    q  Quit"
+        }, "Admin > "));
+
+    auto favoritesView = std::make_unique<FavoritesView>(history_, color_);
+    favoritesView_ = favoritesView.get();
+    favoritesScreen_.addComponent(std::make_unique<Title>("Quick favorites", color_));
+    favoritesScreen_.addComponent(std::move(favoritesView));
+    favoritesScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{
+            "1..5  Quick-order favorite dish    last  Reorder latest order",
+            "history  Order log    b / Enter  Back    q  Quit"
+        }, "Favorites > "));
 }
 
 void DeliveryApp::configureStorage(std::string orderLogPath, std::string draftCartPath,
@@ -180,6 +193,10 @@ void DeliveryApp::configureStorage(std::string orderLogPath, std::string draftCa
     }
     session_.setNextOrderNumber(storage::nextOrderNumber(loaded.orders));
     savedDraft_ = storage::loadDraft(draftCartPath_);
+}
+
+void DeliveryApp::configureCoupons(const std::string& couponsPath) {
+    coupons_ = coupons::loadCoupons(couponsPath);
 }
 
 void DeliveryApp::persistDraft() {
@@ -245,10 +262,14 @@ void DeliveryApp::checkout() {
     const Restaurant restaurant = session_.restaurant();
     std::vector<CartLine> lines = session_.cart().lines();
     const int deliveryFee = restaurant.deliveryFee;
-    const int total = session_.cart().total() + deliveryFee;
+    const CouponDiscount applied = session_.currentDiscount();
+    const int discount = applied.totalSaved();
+    const std::string couponCode = discount > 0 ? applied.code : "";
+    const int total = std::max(0, session_.cart().total() + deliveryFee - discount);
     const int number = session_.placeOrder();
     const std::string code = makeOrderCode(restaurant.id, number);
-    OrderRecord record{number, code, restaurant, lines, total, deliveryFee};
+    const std::string ts = storage::currentTimestamp();
+    OrderRecord record{number, code, restaurant, lines, total, deliveryFee, ts, couponCode, discount};
     if (!orderLogPath_.empty()) {
         storage::appendOrder(orderLogPath_, record);
     }
@@ -256,7 +277,7 @@ void DeliveryApp::checkout() {
     discardDraft();
     const KitchenTicket ticket = kitchen_.enqueue(lines);
     receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
-                       ticket.ordersAhead, ticket.waitMinutes};
+                       ticket.ordersAhead, ticket.waitMinutes, couponCode, discount};
     showPage(Page::Receipt);
 }
 
@@ -305,5 +326,7 @@ void DeliveryApp::render(std::ostream& out) const {
         case Page::GrandTotal: grandTotalScreen_.render(out); break;
         case Page::Spin: spinScreen_.render(out); break;
         case Page::Stats: statsScreen_.render(out); break;
+        case Page::Admin: adminScreen_.render(out); break;
+        case Page::Favorites: favoritesScreen_.render(out); break;
     }
 }

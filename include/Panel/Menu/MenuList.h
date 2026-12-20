@@ -33,11 +33,14 @@ private:
 
 class CartView : public Renderable {
 public:
-    CartView(const Cart& cart, bool color) : cart_(cart), color_(color) {}
+    CartView(const Cart& cart, bool color) : cart_(cart), session_(nullptr), color_(color) {}
+    CartView(const OrderSession& session, bool color)
+        : cart_(session.cart()), session_(&session), color_(color) {}
     void render(std::ostream& out) const override;
 
 private:
     const Cart& cart_;
+    const OrderSession* session_;
     bool color_;
 };
 
@@ -50,6 +53,8 @@ struct Receipt {
     int deliveryFee = 0;
     int ordersAhead = 0;  ///< Orders the kitchen makes before this one.
     int waitMinutes = 0;  ///< Estimated minutes until pick-up; 0 hides the line.
+    std::string couponCode;
+    int discount = 0;
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.

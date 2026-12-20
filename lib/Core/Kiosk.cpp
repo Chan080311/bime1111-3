@@ -5,15 +5,15 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <optional>
+#include <random>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 #include <vector>
-#include <random>
-#include <chrono>
-#include <thread>
 
 namespace {
 
@@ -104,8 +104,11 @@ std::optional<std::string> nearbyCode(const Menu& menu, std::string_view code) {
 
 }  // namespace
 
-Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals)
-    : app_(app), loadMenu_(std::move(loadMenu)), loadDeals_(std::move(loadDeals)) {
+Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals, MenuSaver saveMenu)
+    : app_(app),
+      loadMenu_(std::move(loadMenu)),
+      loadDeals_(std::move(loadDeals)),
+      saveMenu_(std::move(saveMenu)) {
     if (const auto& draft = app_.savedDraft()) {
         app_.setMessage("Saved cart found for " + draft->restaurantName + " (" +
                             std::to_string(draft->itemCount()) +
@@ -154,12 +157,15 @@ bool Kiosk::handle(const std::string& line) {
             app_.setMessage("Your cart is already empty.", Style::Warning);
         } else {
             cart.clear();
+            app_.session().clearCoupon();
             app_.discardDraft();
             app_.setMessage("Cart cleared.", Style::Success);
         }
     } else if (command == "lang" && app_.page() != DeliveryApp::Page::GrandTotal &&
                app_.page() != DeliveryApp::Page::HistoryDetail &&
-               app_.page() != DeliveryApp::Page::Stats) {
+               app_.page() != DeliveryApp::Page::Stats &&
+               app_.page() != DeliveryApp::Page::Admin &&
+               app_.page() != DeliveryApp::Page::Favorites) {
         switchLanguage(line);
     } else if (app_.page() == DeliveryApp::Page::Spin) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
@@ -234,6 +240,10 @@ bool Kiosk::handle(const std::string& line) {
         }
     } else if (app_.page() == DeliveryApp::Page::Stats) {
         handleStatsCommand(lowercase(line));
+    } else if (app_.page() == DeliveryApp::Page::Admin) {
+        handleAdminCommand(line);
+    } else if (app_.page() == DeliveryApp::Page::Favorites) {
+        handleFavoritesCommand(lowercase(line));
     } else if (single && command == "history") {
         if (app_.page() == DeliveryApp::Page::Restaurants || app_.page() == DeliveryApp::Page::Menu)
             beforeHistory_ = app_.page();
@@ -350,6 +360,15 @@ void Kiosk::handleRestaurantCommand(const std::string& line) {
         } else if (command == "resume") {
             end();
             resumeSavedCart();
+        } else if (command == "last") {
+            end();
+            reorderLatest();
+        } else if (command == "fav" || command == "favorites") {
+            end();
+            openFavorites();
+        } else if (command == "admin") {
+            end();
+            openAdmin();
         } else if (command == "stats") {
             if (input >> arg) {
                 end();
@@ -451,6 +470,27 @@ void Kiosk::openStats(std::optional<int> restaurantId) {
     app_.setMessage("");
 }
 
+void Kiosk::openAdmin() {
+    app_.showPage(DeliveryApp::Page::Admin);
+    if (!app_.adminState().unlocked) {
+        app_.setMessage("Enter merchant PIN to unlock.");
+    } else if (!app_.adminState().restaurant) {
+        app_.setMessage("Enter a restaurant ID (e.g. open 101) to edit its menu.");
+    } else {
+        app_.setMessage("Use price CODE AMOUNT or soldout CODE to edit.");
+    }
+}
+
+void Kiosk::openFavorites() {
+    app_.showPage(DeliveryApp::Page::Favorites);
+    if (app_.history().empty()) {
+        app_.setMessage("Place an order first to build your favorites list.");
+    } else {
+        app_.setMessage("Type 1-" + std::to_string(app_.favoritesView().topFavorites().size()) +
+                        " to quick-order, or last to repeat your latest order.");
+    }
+}
+
 void Kiosk::resumeSavedCart() {
     const auto draft = app_.savedDraft();
     if (!draft) {
@@ -514,6 +554,14 @@ void Kiosk::reorderByCode(const std::string& code) {
     }
 }
 
+void Kiosk::reorderLatest() {
+    if (app_.history().empty()) {
+        app_.setMessage("No past orders to reorder yet.", Style::Warning);
+        return;
+    }
+    reorderByCode(app_.history().newest().code);
+}
+
 void Kiosk::handleHistoryCommand(const std::string& line) {
     std::istringstream input(line);
     std::string command, arg, extra;
@@ -530,6 +578,14 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
     }
     if (single && command == "resume") {
         resumeSavedCart();
+        return;
+    }
+    if (single && command == "last") {
+        reorderLatest();
+        return;
+    }
+    if (single && (command == "fav" || command == "favorites")) {
+        openFavorites();
         return;
     }
     if (command == "stats") {
@@ -572,7 +628,7 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
     const std::string target = command == "open" ? arg : command;
     const bool invalidSyntax = command == "open" ? (arg.empty() || static_cast<bool>(input >> extra)) : !single;
     if (invalidSyntax) {
-        app_.setMessage("Enter an order ID (like 101A01), reorder ID, stats, n/p, or b to go back.",
+        app_.setMessage("Enter an order ID (like 101A01), reorder ID, last, fav, stats, n/p, or b.",
                         Style::Error);
         return;
     }
@@ -624,6 +680,260 @@ void Kiosk::handleStatsCommand(const std::string& line) {
         }
     } catch (const std::exception& e) {
         app_.setMessage(e.what(), Style::Error);
+    }
+}
+
+void Kiosk::handleAdminCommand(const std::string& line) {
+    AdminState& state = app_.adminState();
+    std::istringstream input(line);
+    std::string rawCmd, arg1, arg2, extra;
+    input >> rawCmd;
+    const std::string command = lowercase(rawCmd);
+
+    if (!state.unlocked) {
+        if (command.empty() || (command == "b" && !(input >> arg1))) {
+            app_.showPage(DeliveryApp::Page::Restaurants);
+            app_.setMessage("Back to restaurants.");
+            return;
+        }
+        if (rawCmd == app_.adminPin() && !(input >> arg1)) {
+            state.unlocked = true;
+            state.restaurant.reset();
+            state.menu = Menu{};
+            app_.setMessage("Admin mode unlocked. Enter a restaurant ID (e.g. open 101).",
+                            Style::Success);
+        } else {
+            app_.setMessage("Incorrect PIN. Try again or type b to cancel.", Style::Error);
+        }
+        return;
+    }
+
+    if (command.empty()) return;
+    if (command == "lock" && !(input >> arg1)) {
+        state.unlocked = false;
+        state.restaurant.reset();
+        state.menu = Menu{};
+        app_.showPage(DeliveryApp::Page::Restaurants);
+        app_.setMessage("Admin mode locked.", Style::Success);
+        return;
+    }
+    if (command == "b" && !(input >> arg1)) {
+        if (state.restaurant) {
+            state.restaurant.reset();
+            state.menu = Menu{};
+            app_.setMessage("Select a restaurant ID (e.g. open 101) or type b to exit.");
+        } else {
+            app_.showPage(DeliveryApp::Page::Restaurants);
+            app_.setMessage("Back to restaurants.");
+        }
+        return;
+    }
+
+    try {
+        if (command == "open" || isInteger(command)) {
+            if (command == "open") input >> arg1;
+            else arg1 = command;
+            if (arg1.empty() || (input >> extra)) {
+                throw std::invalid_argument("Enter open ID, like open 101.");
+            }
+            const int id = integer(arg1, "Enter a restaurant ID, like open 101.");
+            const auto found = app_.data().findById(id);
+            if (!found) {
+                app_.setMessage("Restaurant " + std::to_string(id) + " was not found.", Style::Error);
+                return;
+            }
+            state.restaurant = *found;
+            state.menu = loadMenu_(id);
+            app_.setMessage("Editing #" + std::to_string(id) + " " + found->name +
+                                ". Use price CODE AMOUNT or soldout CODE.",
+                            Style::Success);
+            return;
+        }
+
+        if (!state.restaurant) {
+            app_.setMessage("Select a restaurant first (e.g. open 101), or type lock / b.",
+                            Style::Warning);
+            return;
+        }
+
+        if (command == "price") {
+            input >> arg1 >> arg2;
+            if (arg1.empty() || arg2.empty() || (input >> extra)) {
+                throw std::invalid_argument("Enter price CODE AMOUNT, like price A1 50.");
+            }
+            const int newPrice = integer(arg2, "Price must be a whole number, like price A1 50.");
+            if (newPrice < 0) throw std::invalid_argument("Price must be $0 or more.");
+            const std::string target = normalizeItemCode(arg1);
+            std::vector<MenuItem> items = state.menu.items();
+            bool updated = false;
+            std::string dishName;
+            for (auto& item : items) {
+                if (item.code == target) {
+                    item.price = newPrice;
+                    dishName = item.name;
+                    updated = true;
+                    break;
+                }
+            }
+            if (!updated) {
+                app_.setMessage("Dish " + target + " was not found on this menu.", Style::Error);
+                return;
+            }
+            Menu updatedMenu(items);
+            if (saveMenu_) saveMenu_(state.restaurant->id, updatedMenu);
+            state.menu = std::move(updatedMenu);
+            app_.setMessage("Updated " + target + " (" + dishName + ") price to " +
+                                ui::formatPrice(newPrice) + ".",
+                            Style::Success);
+        } else if (command == "soldout" || command == "stock") {
+            input >> arg1;
+            if (arg1.empty() || (input >> extra)) {
+                throw std::invalid_argument("Enter soldout CODE, like soldout A1.");
+            }
+            const std::string target = normalizeItemCode(arg1);
+            std::vector<MenuItem> items = state.menu.items();
+            bool updated = false;
+            bool nowSoldOut = false;
+            std::string dishName;
+            for (auto& item : items) {
+                if (item.code == target) {
+                    item.soldOut = !item.soldOut;
+                    nowSoldOut = item.soldOut;
+                    dishName = item.name;
+                    updated = true;
+                    break;
+                }
+            }
+            if (!updated) {
+                app_.setMessage("Dish " + target + " was not found on this menu.", Style::Error);
+                return;
+            }
+            Menu updatedMenu(items);
+            if (saveMenu_) saveMenu_(state.restaurant->id, updatedMenu);
+            state.menu = std::move(updatedMenu);
+            app_.setMessage(target + " (" + dishName + ") marked as " +
+                                std::string(nowSoldOut ? "SOLD OUT" : "IN STOCK") + ".",
+                            Style::Success);
+        } else {
+            throw std::invalid_argument(
+                "Use price CODE AMOUNT, soldout CODE, open ID, lock, or b.");
+        }
+    } catch (const std::exception& e) {
+        app_.setMessage(e.what(), Style::Error);
+    }
+}
+
+void Kiosk::handleFavoritesCommand(const std::string& line) {
+    std::istringstream input(line);
+    std::string command, arg, extra;
+    input >> command;
+    if (command.empty() || (command == "b" && !(input >> extra))) {
+        app_.showPage(DeliveryApp::Page::Restaurants);
+        app_.setMessage("");
+        return;
+    }
+    if (command == "last" && !(input >> extra)) {
+        reorderLatest();
+        return;
+    }
+    if (command == "history" && !(input >> extra)) {
+        openHistory();
+        return;
+    }
+
+    try {
+        std::string pickToken = command;
+        if (command == "order") {
+            input >> pickToken;
+        }
+        if (pickToken.empty() || (input >> extra) || !isInteger(pickToken)) {
+            throw std::invalid_argument("Type 1..5 to quick-order a favorite, last, or b to go back.");
+        }
+        const auto favs = app_.favoritesView().topFavorites();
+        if (favs.empty()) {
+            app_.setMessage("No favorite dishes yet.", Style::Warning);
+            return;
+        }
+        const int idx = integer(pickToken, "Enter a number from 1 to 5.");
+        if (idx < 1 || static_cast<std::size_t>(idx) > favs.size()) {
+            throw std::invalid_argument("Choose a number from 1 to " + std::to_string(favs.size()) + ".");
+        }
+        const auto& chosen = favs[static_cast<std::size_t>(idx - 1)];
+        const auto restaurant = app_.data().findById(chosen.restaurantId);
+        if (!restaurant) {
+            app_.setMessage("Restaurant #" + std::to_string(chosen.restaurantId) +
+                                " is no longer available.",
+                            Style::Error);
+            return;
+        }
+        const Menu menu = menuFor(chosen.restaurantId);
+        app_.session().open(*restaurant, menu, true);
+        menuOpenedFromSpin_ = false;
+        const CartRestoreResult restored = app_.restoreCartItems(
+            {CartLine{chosen.code, chosen.name, 0, 1, "", ""}});
+        app_.menuList().firstPage();
+        app_.showPage(DeliveryApp::Page::Menu);
+        if (restored.restoredLines > 0) {
+            app_.setMessage("Quick-ordered favorite: 1" + std::string(ui::kTimes) + chosen.name +
+                                " (" + chosen.code + "). Add more or type pay.",
+                            Style::Success);
+        } else {
+            app_.setMessage("Could not add " + chosen.code + ": " +
+                                join(restored.skippedReasons, "; ") + ".",
+                            Style::Warning);
+        }
+    } catch (const std::exception& e) {
+        app_.setMessage(e.what(), Style::Error);
+    }
+}
+
+void Kiosk::listCoupons() {
+    const auto& list = app_.coupons();
+    if (list.empty()) {
+        app_.setMessage("No coupons are available right now.", Style::Warning);
+        return;
+    }
+    std::vector<std::string> parts;
+    for (const auto& c : list) {
+        parts.push_back(c.code + " (" + c.description + ")");
+    }
+    app_.setMessage("Coupons: " + join(parts, "; ") + ". Type coupon CODE to apply.", Style::Success);
+}
+
+void Kiosk::handleCouponCommand(const std::string& line) {
+    std::istringstream input(line);
+    std::string command, codeArg, extra;
+    input >> command >> codeArg;
+    if (codeArg.empty() || (input >> extra)) {
+        app_.setMessage("Use coupon CODE (e.g. coupon PANDA50), coupon clear, or coupons.",
+                        Style::Error);
+        return;
+    }
+    if (lowercase(codeArg) == "clear" || lowercase(codeArg) == "none") {
+        if (!app_.session().coupon()) {
+            app_.setMessage("No coupon is currently applied.", Style::Warning);
+        } else {
+            app_.session().clearCoupon();
+            app_.setMessage("Coupon removed.", Style::Success);
+        }
+        return;
+    }
+    const Coupon* found = coupons::findCoupon(app_.coupons(), codeArg);
+    if (!found) {
+        app_.setMessage("Unknown coupon '" + coupons::normalizeCode(codeArg) +
+                            "'. Type coupons to see valid codes.",
+                        Style::Error);
+        return;
+    }
+    try {
+        const CouponDiscount disc = coupons::evaluateCoupon(
+            *found, app_.session().cart().total(), app_.session().restaurant().deliveryFee);
+        app_.session().setCoupon(*found);
+        app_.setMessage("Applied coupon " + found->code + " (-" +
+                            ui::formatPrice(disc.totalSaved()) + ").",
+                        Style::Success);
+    } catch (const std::invalid_argument& e) {
+        app_.setMessage(e.what(), Style::Warning);
     }
 }
 
@@ -687,6 +997,10 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         } catch (const std::length_error&) {
             app_.setMessage("This menu is too large to show as a QR code on this screen.", Style::Error);
         }
+    } else if (single && command == "coupons") {
+        listCoupons();
+    } else if (command == "coupon") {
+        handleCouponCommand(line);
     } else if (command == "combo") {
         recommendCombo(line);
     } else {

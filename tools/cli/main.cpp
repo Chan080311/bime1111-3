@@ -4,6 +4,7 @@
 #include "Menu/Deal.h"
 #include "Menu/GetMenuData.h"
 #include "Menu/Language.h"
+#include "Order/OrderStorage.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -14,6 +15,7 @@ int main(int argc, char* argv[]) {
     bool clearScreen = true;
     bool color = true;
     bool persist = true;
+    bool seedDemo = false;
     Language initialLang = Language::ZhTw;
 
     for (int i = 1; i < argc; ++i) {
@@ -24,24 +26,32 @@ int main(int argc, char* argv[]) {
             color = false;
         } else if (arg == "--no-persist") {
             persist = false;
+        } else if (arg == "--demo-data") {
+            seedDemo = true;
         } else if (arg == "--lang" && i + 1 < argc) {
             if (!parseLanguageCode(argv[++i], initialLang)) {
                 std::cerr << "Invalid language code. Use: zh|en|ja|ko|de|es|th|vi|id\n";
                 return 2;
             }
         } else {
-            std::cerr << "Usage: main [--no-clear] [--no-color] [--no-persist] [--lang CODE]\n";
+            std::cerr << "Usage: main [--no-clear] [--no-color] [--no-persist] [--demo-data] [--lang CODE]\n";
             return 2;
         }
     }
     try {
+        if (seedDemo) {
+            storage::seedDemoOrders("data/orders.csv");
+        }
         DeliveryApp app(getRestaurantData(), 5, color);
         app.setLanguage(initialLang);
-        if (persist) {
+        app.configureCoupons("data/coupons.csv");
+        if (persist || seedDemo) {
             app.configureStorage("data/orders.csv", "data/draft_cart.csv", "data/sales_report.csv");
         }
-        Kiosk kiosk(app, [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); },
-                    [](int id) { return getDealsOrEmpty(dealPathFor(id)); });
+        Kiosk kiosk(app,
+                    [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); },
+                    [](int id) { return getDealsOrEmpty(dealPathFor(id)); },
+                    [](int id, const Menu& menu) { saveMenuData(menuPathFor(id), menu); });
         kiosk.run(std::cin, std::cout, clearScreen);
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << '\n';

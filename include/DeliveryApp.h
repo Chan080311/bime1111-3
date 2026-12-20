@@ -1,10 +1,13 @@
 #ifndef FOODPANDA_DELIVERYAPP_H
 #define FOODPANDA_DELIVERYAPP_H
 
+#include "Menu/Language.h"
+#include "Order/Coupon.h"
 #include "Order/Kitchen.h"
 #include "Order/OrderHistory.h"
 #include "Order/OrderStorage.h"
-#include "Menu/Language.h"
+#include "Panel/Admin/AdminPanel.h"
+#include "Panel/Favorites/FavoritesPanel.h"
 #include "Panel/History/HistoryPanel.h"
 #include "Panel/Menu/MenuPanel.h"
 #include "Panel/Restaurant/RestaurantPanel.h"
@@ -23,7 +26,20 @@ struct CartRestoreResult {
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
-    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin, Stats };
+    enum class Page {
+        Restaurants,
+        Menu,
+        Receipt,
+        Help,
+        Qr,
+        History,
+        HistoryDetail,
+        GrandTotal,
+        Spin,
+        Stats,
+        Admin,
+        Favorites
+    };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
     DeliveryApp(const DeliveryApp&) = delete;
@@ -31,6 +47,10 @@ public:
 
     void configureStorage(std::string orderLogPath, std::string draftCartPath,
                           std::string salesReportPath = "data/sales_report.csv");
+    void configureCoupons(const std::string& couponsPath);
+    void setCoupons(std::vector<Coupon> coupons) { coupons_ = std::move(coupons); }
+    const std::vector<Coupon>& coupons() const { return coupons_; }
+
     const std::string& salesReportPath() const { return salesReportPath_; }
     void persistDraft();
     void discardDraft();
@@ -38,6 +58,11 @@ public:
     const std::optional<DraftCartSnapshot>& savedDraft() const { return savedDraft_; }
     int skippedJournalLines() const { return skippedJournalLines_; }
     CartRestoreResult restoreCartItems(const std::vector<CartLine>& items);
+
+    AdminState& adminState() { return adminState_; }
+    const AdminState& adminState() const { return adminState_; }
+    const std::string& adminPin() const { return adminPin_; }
+    void setAdminPin(std::string pin) { adminPin_ = std::move(pin); }
 
     RestaurantData& data() { return data_; }
     const RestaurantData& data() const { return data_; }
@@ -50,6 +75,7 @@ public:
     HistoryList& historyList() { return historyPanel_->list(); }
     const HistoryList& historyList() const { return historyPanel_->list(); }
     SalesStatsView& statsView() { return *statsView_; }
+    const FavoritesView& favoritesView() const { return *favoritesView_; }
     const OrderRecord& selectedHistoryOrder() const { return selectedHistoryOrder_; }
     bool openHistoryOrder(std::string_view code);
     struct SpinChoice { Restaurant restaurant; MenuItem item; };
@@ -102,6 +128,9 @@ private:
     std::string salesReportPath_ = "data/sales_report.csv";
     std::optional<DraftCartSnapshot> savedDraft_;
     int skippedJournalLines_ = 0;
+    std::vector<Coupon> coupons_;
+    AdminState adminState_;
+    std::string adminPin_ = "1234";
     Panel screen_;
     Panel menuScreen_;
     Panel receiptScreen_;
@@ -111,10 +140,13 @@ private:
     Panel grandTotalScreen_;
     Panel spinScreen_;
     Panel statsScreen_;
+    Panel adminScreen_;
+    Panel favoritesScreen_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;
     SalesStatsView* statsView_;
+    FavoritesView* favoritesView_;
     Page page_ = Page::Restaurants;
     Language language_ = Language::ZhTw;
 };

@@ -1,6 +1,6 @@
 /**
  * @file OrderStorage.h
- * @brief CSV persistence for completed order journals and unfinished draft carts.
+ * @brief CSV persistence for completed order journals, draft carts, and demo seeding.
  */
 #ifndef FOODPANDA_ORDER_ORDERSTORAGE_H
 #define FOODPANDA_ORDER_ORDERSTORAGE_H
@@ -39,6 +39,7 @@ std::string currentTimestamp();
 
 /**
  * @brief Appends a completed order to @p path, creating the file and header if needed.
+ * Uses record.timestamp if non-empty, otherwise stamps with currentTimestamp().
  * @throws std::runtime_error if the file cannot be written.
  */
 void appendOrder(const std::string& path, const OrderRecord& record);
@@ -53,6 +54,13 @@ OrderLoadResult loadOrders(const std::string& path);
  * @return One past the highest order number in @p orders, or 1 if empty.
  */
 int nextOrderNumber(const std::vector<OrderRecord>& orders);
+
+/**
+ * @brief Writes a curated set of multi-restaurant, multi-hour demo orders to @p path.
+ * @return Number of demo orders written.
+ * @throws std::runtime_error if the file cannot be written.
+ */
+int seedDemoOrders(const std::string& path);
 
 /**
  * @brief Saves an unfinished cart snapshot to @p path (or removes @p path if empty).
