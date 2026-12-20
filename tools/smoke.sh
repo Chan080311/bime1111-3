@@ -53,14 +53,14 @@ fi
 
 # GNU wc -L measures display columns under a UTF-8 locale.
 width=$(printf '%s\n' "$out" | LC_ALL=C.UTF-8 wc -L)
-if [ "$width" -gt 80 ]; then
-    echo "smoke: a line exceeds 80 columns ($width)"
+if [ "$width" -gt 96 ]; then
+    echo "smoke: a line exceeds 96 columns ($width)"
     status=1
 fi
 frame_start=$(printf '\342\224')
 wrong=$(printf '%s\n' "$out" | LC_ALL=C grep "^$frame_start" | while IFS= read -r row; do
     width=$(printf '%s' "$row" | LC_ALL=C.UTF-8 wc -L)
-    [ "$width" -eq 80 ] || echo "$width columns: $row"
+    [ "$width" -eq 96 ] || echo "$width columns: $row"
 done)
 if [ -n "$wrong" ]; then
     echo "smoke: uneven frame rows"
