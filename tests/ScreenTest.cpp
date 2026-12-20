@@ -130,7 +130,7 @@ TEST(ScreenTest, ColoredScreensKeepExactWidthsWithChineseText) {
         if (row.find("A1") == std::string::npos || row.find("Note:") != std::string::npos) continue;
         const auto divider = row.find(kVertical, sizeof(kVertical) - 1);
         if (divider == std::string::npos) continue;
-        EXPECT_EQ(text::displayWidth(row.substr(0, divider)), 48);
+        EXPECT_EQ(text::displayWidth(row.substr(0, divider)), kMenuCellWidth + 1);
         sawSideBySide = row.find("2 \xC3\x97", divider) != std::string::npos;
     }
     EXPECT_TRUE(sawSideBySide);
