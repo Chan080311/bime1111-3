@@ -1,11 +1,12 @@
 /**
  * @file Csv.h
- * @brief Helpers for the CSV data files (menus and, later, orders and translations).
+ * @brief Helpers for the CSV data files (menus, orders, drafts and reports).
  */
 #ifndef FOODPANDA_UTIL_CSV_H
 #define FOODPANDA_UTIL_CSV_H
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace csv {
@@ -19,6 +20,16 @@ namespace csv {
  * @throws std::runtime_error if a quoted field is not closed.
  */
 std::vector<std::string> splitLine(const std::string& line);
+
+/**
+ * @brief Escapes one CSV field, quoting it when it contains ',', '"', '\n', or '\r'.
+ */
+std::string escapeField(std::string_view field);
+
+/**
+ * @brief Formats a vector of fields as a single RFC 4180 CSV line (without trailing newline).
+ */
+std::string joinLine(const std::vector<std::string>& fields);
 
 /**
  * @brief Parses a whole field as an int; std::stoi must use every character.

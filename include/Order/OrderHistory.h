@@ -14,7 +14,7 @@
 #include <vector>
 
 /**
- * @brief A completed order kept for the session's history screen.
+ * @brief A completed order kept for the session's history screen and CSV journal.
  */
 struct OrderRecord {
     int number = 0;                 ///< Sequential order number starting from 1.
@@ -37,7 +37,7 @@ struct OrderRecord {
 std::string makeOrderCode(int restaurantId, int orderNumber);
 
 /**
- * @brief Stores completed orders for the lifetime of the kiosk session.
+ * @brief Stores completed orders for the kiosk session and loaded CSV journal.
  */
 class OrderHistory {
 public:
@@ -46,6 +46,9 @@ public:
 
     bool empty() const { return records_.empty(); }
     std::size_t size() const { return records_.size(); }
+
+    /// @return All records stored oldest first.
+    const std::vector<OrderRecord>& all() const { return records_; }
 
     /// @return Records ordered newest first.
     std::vector<OrderRecord> newestFirst() const;

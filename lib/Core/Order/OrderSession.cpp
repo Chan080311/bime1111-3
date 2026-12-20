@@ -16,6 +16,10 @@ void OrderSession::close() {
     open_ = false;
 }
 
+void OrderSession::setNextOrderNumber(int next) {
+    if (next > nextOrderNumber_) nextOrderNumber_ = next;
+}
+
 int OrderSession::placeOrder() {
     if (cart_.empty()) throw std::logic_error("The cart is empty");
     const int number = nextOrderNumber_++;

@@ -13,6 +13,7 @@
 int main(int argc, char* argv[]) {
     bool clearScreen = true;
     bool color = true;
+    bool persist = true;
     Language initialLang = Language::ZhTw;
 
     for (int i = 1; i < argc; ++i) {
@@ -21,19 +22,24 @@ int main(int argc, char* argv[]) {
             clearScreen = false;
         } else if (arg == "--no-color") {
             color = false;
+        } else if (arg == "--no-persist") {
+            persist = false;
         } else if (arg == "--lang" && i + 1 < argc) {
             if (!parseLanguageCode(argv[++i], initialLang)) {
                 std::cerr << "Invalid language code. Use: zh|en|ja|ko|de|es|th|vi|id\n";
                 return 2;
             }
         } else {
-            std::cerr << "Usage: main [--no-clear] [--no-color] [--lang CODE]\n";
+            std::cerr << "Usage: main [--no-clear] [--no-color] [--no-persist] [--lang CODE]\n";
             return 2;
         }
     }
     try {
         DeliveryApp app(getRestaurantData(), 5, color);
         app.setLanguage(initialLang);
+        if (persist) {
+            app.configureStorage("data/orders.csv", "data/draft_cart.csv", "data/sales_report.csv");
+        }
         Kiosk kiosk(app, [](int id) { return getMenuDataOrEmpty(menuPathFor(id)); },
                     [](int id) { return getDealsOrEmpty(dealPathFor(id)); });
         kiosk.run(std::cin, std::cout, clearScreen);
