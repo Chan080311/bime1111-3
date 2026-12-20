@@ -23,6 +23,9 @@ struct OrderRecord {
     std::vector<CartLine> lines;
     int total = 0;
     int deliveryFee = 0;
+    std::string timestamp{};          ///< Local time formatted as YYYY-MM-DD HH:MM:SS (optional).
+    std::string couponCode{};         ///< Applied coupon code, if any.
+    int discount = 0;               ///< Total discount applied in dollars.
 
     /// @return Total number of portions across all lines in this order.
     int itemCount() const;

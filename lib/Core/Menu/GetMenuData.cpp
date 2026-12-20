@@ -1,6 +1,7 @@
 #include "Menu/GetMenuData.h"
 #include "Util/Csv.h"
 
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <unordered_set>
@@ -25,6 +26,15 @@ std::vector<std::string> parseTags(const std::string& field) {
         }
     }
     return tags;
+}
+
+std::string joinTags(const std::vector<std::string>& tags) {
+    std::string out;
+    for (std::size_t i = 0; i < tags.size(); ++i) {
+        if (i > 0) out += ';';
+        out += tags[i];
+    }
+    return out;
 }
 
 Menu readMenu(std::ifstream& file, const std::string& path) {
@@ -71,4 +81,51 @@ Menu getMenuDataOrEmpty(const std::string& path) {
     std::ifstream file(path);
     if (!file) return Menu{};
     return readMenu(file, path);
+}
+
+void saveMenuData(const std::string& path, const Menu& menu) {
+    if (path.empty()) throw std::runtime_error("Menu path is empty");
+    const std::filesystem::path filePath(path);
+    const auto parent = filePath.parent_path();
+    if (!parent.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(parent, ec);
+    }
+
+    const std::filesystem::path tempPath = filePath.string() + ".tmp";
+    std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
+    if (!out) throw std::runtime_error("Cannot open menu file for writing: " + path);
+
+    out << "code,category,name,price,soldOut,tags\n";
+    for (const auto& item : menu.items()) {
+        out << csv::joinLine({
+            item.code,
+            item.category,
+            item.name,
+            std::to_string(item.price),
+            item.soldOut ? "yes" : "no",
+            joinTags(item.tags),
+        }) << '\n';
+    }
+    out.flush();
+    out.close();
+    if (!out) {
+        std::error_code ignored;
+        std::filesystem::remove(tempPath, ignored);
+        throw std::runtime_error("Failed writing menu file: " + path);
+    }
+
+    std::error_code ec;
+    std::filesystem::rename(tempPath, filePath, ec);
+    if (ec) {
+        std::error_code removeEc;
+        std::filesystem::remove(filePath, removeEc);
+        ec.clear();
+        std::filesystem::rename(tempPath, filePath, ec);
+        if (ec) {
+            std::error_code ignored;
+            std::filesystem::remove(tempPath, ignored);
+            throw std::runtime_error("Cannot replace menu file: " + path);
+        }
+    }
 }

@@ -2,10 +2,36 @@
 #include "Util/Csv.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <unordered_map>
+
+namespace {
+
+// Extracts hour (0..23) from "YYYY-MM-DD HH:MM:SS"; returns -1 if unavailable.
+int parseHourFromTimestamp(const std::string& ts) {
+    if (ts.size() < 13) return -1;
+    const char h1 = ts[11];
+    const char h2 = ts[12];
+    if (!std::isdigit(static_cast<unsigned char>(h1)) ||
+        !std::isdigit(static_cast<unsigned char>(h2))) {
+        return -1;
+    }
+    const int hour = (h1 - '0') * 10 + (h2 - '0');
+    return (hour >= 0 && hour <= 23) ? hour : -1;
+}
+
+std::size_t bucketIndexForHour(int hour) {
+    if (hour >= 6 && hour <= 10) return 0;   // Breakfast
+    if (hour >= 11 && hour <= 14) return 1;  // Lunch
+    if (hour >= 15 && hour <= 16) return 2;  // Afternoon
+    if (hour >= 17 && hour <= 21) return 3;  // Dinner
+    return 4;                                // Late night (22-05)
+}
+
+}  // namespace
 
 namespace analytics {
 
@@ -13,6 +39,13 @@ SalesSummary analyzeSales(const std::vector<OrderRecord>& orders,
                           std::optional<int> restaurantIdFilter) {
     SalesSummary summary;
     summary.restaurantIdFilter = restaurantIdFilter;
+    summary.timeBuckets = {
+        {"Breakfast (06-10)", 0, 0},
+        {"Lunch     (11-14)", 0, 0},
+        {"Afternoon (15-16)", 0, 0},
+        {"Dinner    (17-21)", 0, 0},
+        {"LateNight (22-05)", 0, 0},
+    };
 
     std::unordered_map<std::string, ItemSalesStat> itemMap;
     std::unordered_map<int, RestaurantSalesStat> restaurantMap;
@@ -26,6 +59,18 @@ SalesSummary analyzeSales(const std::vector<OrderRecord>& orders,
 
         ++summary.totalOrders;
         summary.totalRevenue += order.total;
+        if (order.discount > 0 || !order.couponCode.empty()) {
+            ++summary.couponOrders;
+            summary.totalDiscount += order.discount;
+        }
+
+        const int hour = parseHourFromTimestamp(order.timestamp);
+        if (hour >= 0) {
+            summary.hasTimestampData = true;
+            auto& bucket = summary.timeBuckets[bucketIndexForHour(hour)];
+            ++bucket.orderCount;
+            bucket.revenue += order.total;
+        }
 
         auto& restStat = restaurantMap[order.restaurant.id];
         if (restStat.restaurantId == 0) {

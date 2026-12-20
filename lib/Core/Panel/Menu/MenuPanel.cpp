@@ -13,7 +13,7 @@ public:
         auto menu = std::make_unique<MenuList>(session.menu(), color, pageSize);
         list_ = menu.get();
         addComponent(std::move(menu));
-        auto cart = std::make_unique<CartView>(session.cart(), color);
+        auto cart = std::make_unique<CartView>(session, color);
         cart_ = cart.get();
         addComponent(std::move(cart));
     }
@@ -48,7 +48,7 @@ MenuPanel::MenuPanel(const OrderSession& session, const Feedback& feedback, bool
     addComponent(std::move(columns));
     addComponent(std::make_unique<CommandBar>(feedback, color,
         std::initializer_list<std::string_view>{
-            "A1x2 B1 #note  Add to cart    u  Undo    reset cart  Clear cart",
+            "A1x2 B1 #note  Add    u  Undo    reset cart    coupon CODE / coupons",
             "pay  Check out    n / p  Pages    show 8  Page size    b  Back",
             "qr  Phone menu    history    help / q"
         }, "Order > "));

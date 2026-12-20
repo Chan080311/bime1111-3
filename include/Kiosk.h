@@ -18,9 +18,12 @@ public:
     using MenuLoader = std::function<Menu(int restaurantId)>;
     /// Gives the set-meal deals of a restaurant ID; may be empty.
     using DealLoader = std::function<std::vector<Deal>(int restaurantId)>;
+    /// Persists an edited menu for a restaurant ID; may throw std::runtime_error.
+    using MenuSaver = std::function<void(int restaurantId, const Menu& menu)>;
 
-    /// Without @p loadDeals no restaurant has deals.
-    Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals = nullptr);
+    /// Without @p loadDeals no restaurant has deals; without @p saveMenu admin edits stay in memory.
+    Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals = nullptr,
+          MenuSaver saveMenu = nullptr);
 
     /// Returns false if the user quits.
     bool handle(const std::string& line);
@@ -35,10 +38,17 @@ private:
     void handleMenuCommand(const std::string& line, const std::string& command, bool single);
     void handleHistoryCommand(const std::string& line);
     void handleStatsCommand(const std::string& line);
+    void handleAdminCommand(const std::string& line);
+    void handleFavoritesCommand(const std::string& line);
+    void handleCouponCommand(const std::string& line);
+    void listCoupons();
     void openHistory();
     void openStats(std::optional<int> restaurantId);
+    void openAdmin();
+    void openFavorites();
     void resumeSavedCart();
     void reorderByCode(const std::string& code);
+    void reorderLatest();
     void openRestaurant(int id, bool preserveCart = false);
     void switchLanguage(const std::string& line);
     /// The menu of @p id from the loader, translated to the current language.
@@ -52,6 +62,7 @@ private:
     DeliveryApp& app_;
     MenuLoader loadMenu_;
     DealLoader loadDeals_;
+    MenuSaver saveMenu_;
     DeliveryApp::Page beforeHelp_ = DeliveryApp::Page::Restaurants;
     DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
     bool menuOpenedFromSpin_ = false;

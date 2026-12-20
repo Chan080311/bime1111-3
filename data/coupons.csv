@@ -1,0 +1,5 @@
+code,type,value,min_subtotal,description
+PANDA50,fixed,50,250,$50 off orders $250+
+SAVE10,percent,10,200,10% off orders $200+
+FREESHIP,freeship,0,150,Free delivery on $150+
+NTU20,fixed,20,0,$20 off any order

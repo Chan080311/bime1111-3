@@ -1,6 +1,6 @@
 /**
  * @file SalesAnalytics.h
- * @brief Aggregates order history records into sales statistics and CSV reports.
+ * @brief Aggregates order history records into sales statistics, peak-hour buckets, and CSV reports.
  */
 #ifndef FOODPANDA_ORDER_SALESANALYTICS_H
 #define FOODPANDA_ORDER_SALESANALYTICS_H
@@ -33,22 +33,32 @@ struct NoteStat {
     int count = 0;
 };
 
+struct HourBucketStat {
+    std::string label;  ///< Meal period label, e.g. "Lunch (11-14)".
+    int orderCount = 0;
+    int revenue = 0;
+};
+
 struct SalesSummary {
     std::optional<int> restaurantIdFilter;
     std::string filterRestaurantName;
     int totalOrders = 0;
     int totalItemsSold = 0;
     int totalRevenue = 0;
+    int totalDiscount = 0;
+    int couponOrders = 0;
     double averageOrderValue = 0.0;
     std::vector<ItemSalesStat> topItems;
     std::vector<RestaurantSalesStat> topRestaurants;
     std::vector<NoteStat> topNotes;
+    std::vector<HourBucketStat> timeBuckets;
+    bool hasTimestampData = false;
 };
 
 namespace analytics {
 
 /**
- * @brief Computes sales metrics, item rankings, restaurant rankings, and popular notes.
+ * @brief Computes sales metrics, item rankings, restaurant rankings, peak-hour buckets, and notes.
  * @param orders Completed orders from OrderHistory (in-memory + CSV journal).
  * @param restaurantIdFilter Optional restaurant ID to restrict the report.
  */
