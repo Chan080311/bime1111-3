@@ -26,26 +26,28 @@ public:
         ui::row(out, "rating 4.5         Set the minimum rating in stars (e.g. 45 also works)");
         ui::row(out, "sort id|fee|rating Change the sort order");
         ui::row(out, "clear              Clear the filters");
-        ui::row(out, "history            View past orders");
+        ui::row(out, "history / stats    View past orders / sales analytics chart");
+        ui::row(out, "resume             Continue an unfinished cart saved to CSV");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Order from a menu");
         ui::row(out, "A1x2 B1 #no ice    Add items (x2 or *2 for quantity, # for a note)");
-        ui::row(out, "u / pay            Undo the last add / check out");
+        ui::row(out, "u / pay            Undo the last add / check out (saved to CSV)");
         ui::row(out, "reset cart         Clear the cart (menu or spinner)");
         ui::row(out, "qr / b             Phone menu / back to the restaurants");
         ui::row(out, "n / p              Next / previous menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
         ui::rule(out, ui::Rule::Middle);
-        heading(out, "Order history");
-        ui::row(out, "101A01             View items of a past order by its order ID");
+        heading(out, "Order history & analytics");
+        ui::row(out, "101A01 / reorder   View order details or load a past order into cart");
         ui::row(out, "n / p / b          Next / previous page / go back");
-        ui::row(out, "grand total         View total spending and item breakdown");
+        ui::row(out, "grand total        View total spending and item breakdown");
+        ui::row(out, "stats [ID] / export  View sales chart or export ranking to CSV");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Owner command");
         ui::row(out, "update ID FEE RATING   Change a delivery fee and rating (0 to 50)");
         ui::rule(out, ui::Rule::Middle);
-        ui::row(out, "help / ?  Show these commands    q  Quit");
+        ui::row(out, "help / ?  Show these commands    q  Quit (auto-saves active cart)");
         ui::rule(out, ui::Rule::Bottom);
     }
 
@@ -152,6 +154,72 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
         std::make_unique<HistoryDetailPanel>(selectedHistoryOrder_, feedback_, color_));
     grandTotalScreen_.addComponent(std::make_unique<GrandTotalPanel>(history_, feedback_, color_));
     spinScreen_.addComponent(std::make_unique<SpinView>(*this, color_));
+
+    auto statsView = std::make_unique<SalesStatsView>(history_, color_);
+    statsView_ = statsView.get();
+    statsScreen_.addComponent(std::make_unique<Title>("Sales analytics", color_));
+    statsScreen_.addComponent(std::move(statsView));
+    statsScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{
+            "stats ID  Filter restaurant    all  All restaurants    export  Save CSV",
+            "history  Order log    b / Enter  Back    q  Quit"
+        }, "Stats > "));
+}
+
+void DeliveryApp::configureStorage(std::string orderLogPath, std::string draftCartPath,
+                                   std::string salesReportPath) {
+    orderLogPath_ = std::move(orderLogPath);
+    draftCartPath_ = std::move(draftCartPath);
+    if (!salesReportPath.empty()) salesReportPath_ = std::move(salesReportPath);
+
+    const OrderLoadResult loaded = storage::loadOrders(orderLogPath_);
+    skippedJournalLines_ = loaded.skippedLines;
+    history_ = OrderHistory{};
+    for (const auto& record : loaded.orders) {
+        history_.add(record);
+    }
+    session_.setNextOrderNumber(storage::nextOrderNumber(loaded.orders));
+    savedDraft_ = storage::loadDraft(draftCartPath_);
+}
+
+void DeliveryApp::persistDraft() {
+    if (!session_.isOpen() || session_.cart().empty()) {
+        discardDraft();
+        return;
+    }
+    DraftCartSnapshot snapshot{session_.restaurant().id, session_.restaurant().name,
+                               session_.cart().lines()};
+    if (!draftCartPath_.empty()) {
+        storage::saveDraft(draftCartPath_, snapshot);
+    }
+    savedDraft_ = std::move(snapshot);
+}
+
+void DeliveryApp::discardDraft() {
+    if (!draftCartPath_.empty()) {
+        storage::clearDraft(draftCartPath_);
+    }
+    savedDraft_.reset();
+}
+
+CartRestoreResult DeliveryApp::restoreCartItems(const std::vector<CartLine>& items) {
+    CartRestoreResult result;
+    if (!session_.isOpen()) return result;
+    for (const auto& line : items) {
+        const MenuItem* item = session_.menu().find(line.code);
+        if (!item) {
+            result.skippedReasons.push_back(line.code + " is no longer on the menu");
+            continue;
+        }
+        try {
+            session_.cart().add(*item, line.quantity, line.note);
+            ++result.restoredLines;
+        } catch (const std::invalid_argument& e) {
+            result.skippedReasons.push_back(line.code + " (" + e.what() + ")");
+        }
+    }
+    persistDraft();
+    return result;
 }
 
 bool DeliveryApp::openHistoryOrder(std::string_view code) {
@@ -180,7 +248,12 @@ void DeliveryApp::checkout() {
     const int total = session_.cart().total() + deliveryFee;
     const int number = session_.placeOrder();
     const std::string code = makeOrderCode(restaurant.id, number);
-    history_.add(OrderRecord{number, code, restaurant, lines, total, deliveryFee});
+    OrderRecord record{number, code, restaurant, lines, total, deliveryFee};
+    if (!orderLogPath_.empty()) {
+        storage::appendOrder(orderLogPath_, record);
+    }
+    history_.add(std::move(record));
+    discardDraft();
     const KitchenTicket ticket = kitchen_.enqueue(lines);
     receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
                        ticket.ordersAhead, ticket.waitMinutes};
@@ -199,6 +272,15 @@ void DeliveryApp::showPhoneMenu() {
     for (auto& line : qrLines_) line.insert(0, indent, ' ');
     setMessage("");
     showPage(Page::Qr);
+}
+
+std::string DeliveryApp::exportSalesReport() const {
+    const SalesSummary summary = statsView_->currentSummary();
+    if (summary.totalOrders == 0) {
+        throw std::logic_error("No sales data to export yet.");
+    }
+    analytics::exportSalesReportCsv(salesReportPath_, summary);
+    return salesReportPath_;
 }
 
 void DeliveryApp::renderPhoneMenu(std::ostream& out) const {
@@ -222,5 +304,6 @@ void DeliveryApp::render(std::ostream& out) const {
         case Page::HistoryDetail: historyDetailScreen_.render(out); break;
         case Page::GrandTotal: grandTotalScreen_.render(out); break;
         case Page::Spin: spinScreen_.render(out); break;
+        case Page::Stats: statsScreen_.render(out); break;
     }
 }

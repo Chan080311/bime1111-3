@@ -34,12 +34,12 @@ public:
     /// @return The cart, read-only.
     const Cart& cart() const { return cart_; }
 
+    /// @brief Advances the next order number so persisted journals stay monotonic.
+    void setNextOrderNumber(int next);
+
     /**
      * @brief Places the order in the cart and empties the cart.
-     *
-     * TODO(storage owner): append the order to the order journal so it survives
-     * a crash, and hand it to the kitchen display.
-     * @return The order number, counting from 1.
+     * @return The order number, counting from 1 (or the resumed journal sequence).
      * @throws std::logic_error if the cart is empty.
      */
     int placeOrder();

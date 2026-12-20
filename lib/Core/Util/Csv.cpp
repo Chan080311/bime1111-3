@@ -36,6 +36,36 @@ std::vector<std::string> splitLine(const std::string& rawLine) {
     return fields;
 }
 
+std::string escapeField(std::string_view field) {
+    bool needsQuotes = false;
+    for (const char c : field) {
+        if (c == ',' || c == '"' || c == '\n' || c == '\r') {
+            needsQuotes = true;
+            break;
+        }
+    }
+    if (!needsQuotes) return std::string(field);
+
+    std::string out;
+    out.reserve(field.size() + 4);
+    out.push_back('"');
+    for (const char c : field) {
+        if (c == '"') out.push_back('"');
+        out.push_back(c);
+    }
+    out.push_back('"');
+    return out;
+}
+
+std::string joinLine(const std::vector<std::string>& fields) {
+    std::string out;
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (i > 0) out.push_back(',');
+        out += escapeField(fields[i]);
+    }
+    return out;
+}
+
 int parseInt(const std::string& field, const std::string& fieldName) {
     std::size_t used = 0;
     int value = 0;

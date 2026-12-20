@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <istream>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -33,7 +34,11 @@ private:
     void handleShowCommand(const std::string& line);
     void handleMenuCommand(const std::string& line, const std::string& command, bool single);
     void handleHistoryCommand(const std::string& line);
+    void handleStatsCommand(const std::string& line);
     void openHistory();
+    void openStats(std::optional<int> restaurantId);
+    void resumeSavedCart();
+    void reorderByCode(const std::string& code);
     void openRestaurant(int id, bool preserveCart = false);
     void switchLanguage(const std::string& line);
     /// The menu of @p id from the loader, translated to the current language.

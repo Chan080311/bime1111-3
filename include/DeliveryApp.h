@@ -3,23 +3,41 @@
 
 #include "Order/Kitchen.h"
 #include "Order/OrderHistory.h"
+#include "Order/OrderStorage.h"
 #include "Menu/Language.h"
 #include "Panel/History/HistoryPanel.h"
 #include "Panel/Menu/MenuPanel.h"
 #include "Panel/Restaurant/RestaurantPanel.h"
+#include "Panel/Stats/StatsPanel.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+struct CartRestoreResult {
+    int restoredLines = 0;
+    std::vector<std::string> skippedReasons;
+};
+
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
-    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin };
+    enum class Page { Restaurants, Menu, Receipt, Help, Qr, History, HistoryDetail, GrandTotal, Spin, Stats };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
     DeliveryApp(const DeliveryApp&) = delete;
     DeliveryApp& operator=(const DeliveryApp&) = delete;
+
+    void configureStorage(std::string orderLogPath, std::string draftCartPath,
+                          std::string salesReportPath = "data/sales_report.csv");
+    const std::string& salesReportPath() const { return salesReportPath_; }
+    void persistDraft();
+    void discardDraft();
+    bool hasSavedDraft() const { return savedDraft_.has_value(); }
+    const std::optional<DraftCartSnapshot>& savedDraft() const { return savedDraft_; }
+    int skippedJournalLines() const { return skippedJournalLines_; }
+    CartRestoreResult restoreCartItems(const std::vector<CartLine>& items);
 
     RestaurantData& data() { return data_; }
     const RestaurantData& data() const { return data_; }
@@ -31,6 +49,8 @@ public:
     const OrderHistory& history() const { return history_; }
     HistoryList& historyList() { return historyPanel_->list(); }
     const HistoryList& historyList() const { return historyPanel_->list(); }
+    SalesStatsView& statsView() { return *statsView_; }
+    const OrderRecord& selectedHistoryOrder() const { return selectedHistoryOrder_; }
     bool openHistoryOrder(std::string_view code);
     struct SpinChoice { Restaurant restaurant; MenuItem item; };
     void setSpinChoices(std::vector<SpinChoice> choices) { spinChoices_ = std::move(choices); spinResult_ = -1; }
@@ -56,6 +76,8 @@ public:
     void checkout();
     // Throws std::length_error if the menu cannot fit on the phone menu screen.
     void showPhoneMenu();
+    // Exports the currently visible sales analytics summary to salesReportPath_.
+    std::string exportSalesReport() const;
     void render(std::ostream& out) const;
 
 private:
@@ -75,6 +97,11 @@ private:
     Feedback feedback_;
     bool color_;
     int pageSize_;
+    std::string orderLogPath_;
+    std::string draftCartPath_;
+    std::string salesReportPath_ = "data/sales_report.csv";
+    std::optional<DraftCartSnapshot> savedDraft_;
+    int skippedJournalLines_ = 0;
     Panel screen_;
     Panel menuScreen_;
     Panel receiptScreen_;
@@ -83,9 +110,11 @@ private:
     Panel historyDetailScreen_;
     Panel grandTotalScreen_;
     Panel spinScreen_;
+    Panel statsScreen_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;
+    SalesStatsView* statsView_;
     Page page_ = Page::Restaurants;
     Language language_ = Language::ZhTw;
 };

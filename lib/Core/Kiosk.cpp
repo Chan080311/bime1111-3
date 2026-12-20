@@ -106,7 +106,14 @@ std::optional<std::string> nearbyCode(const Menu& menu, std::string_view code) {
 
 Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals)
     : app_(app), loadMenu_(std::move(loadMenu)), loadDeals_(std::move(loadDeals)) {
-    app_.setMessage("Welcome! Enter a restaurant ID to see its menu.");
+    if (const auto& draft = app_.savedDraft()) {
+        app_.setMessage("Saved cart found for " + draft->restaurantName + " (" +
+                            std::to_string(draft->itemCount()) +
+                            " items). Type resume to continue.",
+                        Style::Warning);
+    } else {
+        app_.setMessage("Welcome! Enter a restaurant ID to see its menu.");
+    }
 }
 
 bool Kiosk::handle(const std::string& line) {
@@ -147,10 +154,12 @@ bool Kiosk::handle(const std::string& line) {
             app_.setMessage("Your cart is already empty.", Style::Warning);
         } else {
             cart.clear();
+            app_.discardDraft();
             app_.setMessage("Cart cleared.", Style::Success);
         }
     } else if (command == "lang" && app_.page() != DeliveryApp::Page::GrandTotal &&
-               app_.page() != DeliveryApp::Page::HistoryDetail) {
+               app_.page() != DeliveryApp::Page::HistoryDetail &&
+               app_.page() != DeliveryApp::Page::Stats) {
         switchLanguage(line);
     } else if (app_.page() == DeliveryApp::Page::Spin) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
@@ -158,7 +167,12 @@ bool Kiosk::handle(const std::string& line) {
             if (app_.session().cart().empty()) app_.setMessage("Add an item before checking out.", Style::Error);
             else { app_.checkout(); app_.setMessage("Your order is confirmed.", Style::Success); }
         } else if (single && command == "u") {
-            app_.setMessage(app_.session().cart().undo() ? "Undid the last add." : "There is nothing to undo.", Style::Success);
+            if (app_.session().cart().undo()) {
+                app_.persistDraft();
+                app_.setMessage("Undid the last add.", Style::Success);
+            } else {
+                app_.setMessage("There is nothing to undo.", Style::Success);
+            }
         }
         else if (single && isInteger(command)) {
             try { openRestaurant(integer(command, "Enter a restaurant ID, like 101."), true); }
@@ -171,10 +185,10 @@ bool Kiosk::handle(const std::string& line) {
         } else if (single && command == "veg") { app_.setSpinVeg(true); refreshSpinChoices(); app_.setMessage("Vegetarian filter enabled. " + std::to_string(app_.spinChoices().size()) + " dishes match.", Style::Success); }
         else if (command == "budget") {
             std::istringstream arguments(line);
-            std::string ignored, amount, extra;
+            std::string ignored, amount, extraArg;
             arguments >> ignored >> amount;
-            arguments >> extra;
-            try { if (amount.empty() || !extra.empty()) throw std::invalid_argument("Enter a price limit, like budget 100."); int value = integer(amount, "Enter a price limit, like budget 100."); if (value < 0) throw std::invalid_argument("Budget must be $0 or more."); app_.setSpinBudget(value); refreshSpinChoices(); app_.setMessage("Price limit set to $" + std::to_string(value) + ". " + std::to_string(app_.spinChoices().size()) + " dishes cost $" + std::to_string(value) + " or less.", Style::Success); }
+            arguments >> extraArg;
+            try { if (amount.empty() || !extraArg.empty()) throw std::invalid_argument("Enter a price limit, like budget 100."); int value = integer(amount, "Enter a price limit, like budget 100."); if (value < 0) throw std::invalid_argument("Budget must be $0 or more."); app_.setSpinBudget(value); refreshSpinChoices(); app_.setMessage("Price limit set to $" + std::to_string(value) + ". " + std::to_string(app_.spinChoices().size()) + " dishes cost $" + std::to_string(value) + " or less.", Style::Success); }
             catch (const std::exception& e) { app_.setMessage(e.what(), Style::Error); }
         } else if (single && command == "all") { app_.setSpinVeg(false); app_.setSpinBudget(-1); refreshSpinChoices(); app_.setMessage("Filters cleared.", Style::Success); }
         else if (!command.empty()) {
@@ -212,9 +226,14 @@ bool Kiosk::handle(const std::string& line) {
         if (command.empty() || (single && (command == "b" || command == "history"))) {
             app_.showPage(DeliveryApp::Page::History);
             app_.setMessage("");
+        } else if (single && command == "reorder") {
+            reorderByCode(app_.selectedHistoryOrder().code);
         } else {
-            app_.setMessage("Press Enter or type b to return to history.", Style::Warning);
+            app_.setMessage("Press Enter or type b to return to history (or reorder to order again).",
+                            Style::Warning);
         }
+    } else if (app_.page() == DeliveryApp::Page::Stats) {
+        handleStatsCommand(lowercase(line));
     } else if (single && command == "history") {
         if (app_.page() == DeliveryApp::Page::Restaurants || app_.page() == DeliveryApp::Page::Menu)
             beforeHistory_ = app_.page();
@@ -328,6 +347,21 @@ void Kiosk::handleRestaurantCommand(const std::string& line) {
             refreshSpinChoices();
             app_.showPage(DeliveryApp::Page::Spin);
             app_.setMessage("Type start to spin.");
+        } else if (command == "resume") {
+            end();
+            resumeSavedCart();
+        } else if (command == "stats") {
+            if (input >> arg) {
+                end();
+                openStats(integer(arg, "Enter stats or stats ID, like stats 107."));
+            } else {
+                openStats(std::nullopt);
+            }
+        } else if (command == "reorder") {
+            input >> arg;
+            end();
+            if (arg.empty()) throw std::invalid_argument("Enter an order ID to reorder, like reorder 107A01.");
+            reorderByCode(arg);
         } else if (command == "n" || command == "p") {
             end();
             const auto page = table.getCurrentPage();
@@ -406,6 +440,80 @@ void Kiosk::openHistory() {
     }
 }
 
+void Kiosk::openStats(std::optional<int> restaurantId) {
+    if (restaurantId && !app_.data().findById(*restaurantId)) {
+        app_.setMessage("Restaurant " + std::to_string(*restaurantId) + " was not found.",
+                        Style::Error);
+        return;
+    }
+    app_.statsView().setFilter(restaurantId);
+    app_.showPage(DeliveryApp::Page::Stats);
+    app_.setMessage("");
+}
+
+void Kiosk::resumeSavedCart() {
+    const auto draft = app_.savedDraft();
+    if (!draft) {
+        app_.setMessage("No saved cart to resume.", Style::Warning);
+        return;
+    }
+    const auto restaurant = app_.data().findById(draft->restaurantId);
+    if (!restaurant) {
+        app_.setMessage("Saved restaurant #" + std::to_string(draft->restaurantId) +
+                            " is no longer available.",
+                        Style::Error);
+        return;
+    }
+    const Menu menu = menuFor(draft->restaurantId);
+    app_.session().open(*restaurant, menu, true);
+    menuOpenedFromSpin_ = false;
+    const CartRestoreResult restored = app_.restoreCartItems(draft->items);
+    app_.menuList().firstPage();
+    app_.showPage(DeliveryApp::Page::Menu);
+    if (restored.skippedReasons.empty()) {
+        app_.setMessage("Resumed saved cart (" + std::to_string(restored.restoredLines) +
+                            " lines). Continue ordering or type pay.",
+                        Style::Success);
+    } else {
+        app_.setMessage("Resumed " + std::to_string(restored.restoredLines) +
+                            " lines; skipped: " + join(restored.skippedReasons, "; ") + ".",
+                        Style::Warning);
+    }
+}
+
+void Kiosk::reorderByCode(const std::string& code) {
+    std::string upper = code;
+    for (char& ch : upper) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    const OrderRecord* record = app_.history().findByCode(upper);
+    if (!record) {
+        app_.setMessage("Order " + upper + " was not found.", Style::Error);
+        return;
+    }
+    const auto restaurant = app_.data().findById(record->restaurant.id);
+    if (!restaurant) {
+        app_.setMessage("Restaurant #" + std::to_string(record->restaurant.id) +
+                            " is no longer available.",
+                        Style::Error);
+        return;
+    }
+    const Menu menu = menuFor(record->restaurant.id);
+    app_.session().open(*restaurant, menu, true);
+    menuOpenedFromSpin_ = false;
+    const CartRestoreResult restored = app_.restoreCartItems(record->lines);
+    app_.menuList().firstPage();
+    app_.showPage(DeliveryApp::Page::Menu);
+    if (restored.skippedReasons.empty()) {
+        app_.setMessage("Loaded order " + record->code +
+                            " into your cart. Continue ordering or type pay.",
+                        Style::Success);
+    } else {
+        app_.setMessage("Loaded " + std::to_string(restored.restoredLines) +
+                            " lines from order " + record->code +
+                            "; skipped: " + join(restored.skippedReasons, "; ") + ".",
+                        Style::Warning);
+    }
+}
+
 void Kiosk::handleHistoryCommand(const std::string& line) {
     std::istringstream input(line);
     std::string command, arg, extra;
@@ -417,6 +525,32 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
         } else {
             app_.showPage(DeliveryApp::Page::GrandTotal);
             app_.setMessage("");
+        }
+        return;
+    }
+    if (single && command == "resume") {
+        resumeSavedCart();
+        return;
+    }
+    if (command == "stats") {
+        try {
+            if (single) {
+                openStats(std::nullopt);
+            } else if (input >> extra) {
+                throw std::invalid_argument("Enter stats or stats ID, like stats 107.");
+            } else {
+                openStats(integer(arg, "Enter stats or stats ID, like stats 107."));
+            }
+        } catch (const std::exception& e) {
+            app_.setMessage(e.what(), Style::Error);
+        }
+        return;
+    }
+    if (command == "reorder") {
+        if (single || (input >> extra)) {
+            app_.setMessage("Enter an order ID to reorder, like reorder 107A01.", Style::Error);
+        } else {
+            reorderByCode(arg);
         }
         return;
     }
@@ -438,7 +572,8 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
     const std::string target = command == "open" ? arg : command;
     const bool invalidSyntax = command == "open" ? (arg.empty() || static_cast<bool>(input >> extra)) : !single;
     if (invalidSyntax) {
-        app_.setMessage("Enter an order ID (like 101A01), n/p for pages, or b to go back.", Style::Error);
+        app_.setMessage("Enter an order ID (like 101A01), reorder ID, stats, n/p, or b to go back.",
+                        Style::Error);
         return;
     }
 
@@ -449,6 +584,46 @@ void Kiosk::handleHistoryCommand(const std::string& line) {
         app_.setMessage("");
     } else {
         app_.setMessage("Order " + upper + " was not found.", Style::Error);
+    }
+}
+
+void Kiosk::handleStatsCommand(const std::string& line) {
+    std::istringstream input(line);
+    std::string command, arg, extra;
+    input >> command;
+    if (command.empty() || (command == "b" && !(input >> extra))) {
+        app_.showPage(DeliveryApp::Page::Restaurants);
+        app_.setMessage("");
+        return;
+    }
+    auto end = [&] {
+        if (input >> extra) throw std::invalid_argument("Use help to see how to enter this command.");
+    };
+    try {
+        if (command == "all") {
+            end();
+            openStats(std::nullopt);
+            app_.setMessage("Showing sales across all restaurants.", Style::Success);
+        } else if (command == "stats") {
+            if (input >> arg) {
+                end();
+                openStats(integer(arg, "Enter stats or stats ID, like stats 107."));
+            } else {
+                openStats(std::nullopt);
+            }
+        } else if (command == "export") {
+            end();
+            const std::string path = app_.exportSalesReport();
+            app_.setMessage("Exported sales report to " + path + ".", Style::Success);
+        } else if (command == "history") {
+            end();
+            openHistory();
+        } else {
+            throw std::invalid_argument(
+                "Type stats ID, all, export, history, or b to go back.");
+        }
+    } catch (const std::exception& e) {
+        app_.setMessage(e.what(), Style::Error);
     }
 }
 
@@ -479,6 +654,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
             app_.setMessage("Back to spin. Your cart is saved.");
         } else {
             const bool hadItems = !session.cart().empty();
+            app_.discardDraft();
             session.close();
             app_.showPage(DeliveryApp::Page::Restaurants);
             app_.setMessage(hadItems ? "Cart cleared. Back to restaurants." : "Back to restaurants.");
@@ -488,8 +664,12 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         app_.setMessage(app_.menuList().turnPage(forward) ? "" :
                         forward ? "You're on the last menu page." : "You're on the first menu page.");
     } else if (single && command == "u") {
-        if (session.cart().undo()) app_.setMessage("Undid the last add.", Style::Success);
-        else app_.setMessage("There is nothing to undo.", Style::Error);
+        if (session.cart().undo()) {
+            app_.persistDraft();
+            app_.setMessage("Undid the last add.", Style::Success);
+        } else {
+            app_.setMessage("There is nothing to undo.", Style::Error);
+        }
     } else if (single && command == "pay") {
         if (session.cart().empty()) {
             app_.setMessage("Add an item before checking out.", Style::Error);
@@ -619,6 +799,8 @@ void Kiosk::addOrderLine(const std::string& line) {
     }
     for (const auto& error : parsed.errors)
         problems.push_back(error.message + ": '" + error.token + "'.");
+
+    if (!added.empty()) app_.persistDraft();
 
     const std::string additions = added.empty() ? "" : "Added " + join(added, ", ") + ".";
     if (problems.empty() && !added.empty()) {
