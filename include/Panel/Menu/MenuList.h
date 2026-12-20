@@ -56,6 +56,8 @@ struct Receipt {
     int waitMinutes = 0;  ///< Estimated minutes until pick-up; 0 hides the line.
     std::string couponCode;
     int discount = 0;
+    int roseFee = 0;
+    std::string note;
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.

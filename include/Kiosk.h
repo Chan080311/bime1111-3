@@ -56,7 +56,7 @@ private:
     Menu menuFor(int id) const;
     Menu baseMenuFor(int id) const;
     void storeMenu(int id, const Menu& menu);
-    void checkout();
+    void checkout(bool addRose = false);
     std::map<int, Menu> editedMenus_;
     std::vector<Deal> dealsFor(int id) const;
     void addOrderLine(const std::string& line);
@@ -70,6 +70,7 @@ private:
     MenuSaver saveMenu_;
     DeliveryApp::Page beforeHelp_ = DeliveryApp::Page::Restaurants;
     DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
+    DeliveryApp::Page beforeCheckout_ = DeliveryApp::Page::Menu;
     bool menuOpenedFromSpin_ = false;
 };
 

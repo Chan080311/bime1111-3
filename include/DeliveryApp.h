@@ -26,9 +26,11 @@ struct CartRestoreResult {
 /// Owns the kiosk's data and the root panels that render it.
 class DeliveryApp {
 public:
+    static constexpr int kRosePrice = 50;
     enum class Page {
         Restaurants,
         Menu,
+        Checkout,
         Receipt,
         Help,
         Qr,
@@ -99,7 +101,7 @@ public:
     Language language() const { return language_; }
     void setLanguage(Language lang) { language_ = lang; }
     const Panel& screen() const { return screen_; }
-    void checkout();
+    void checkout(bool addRose = false);
     // Throws std::length_error if the menu cannot fit on the phone menu screen.
     void showPhoneMenu();
     // Exports the currently visible sales analytics summary to salesReportPath_.
@@ -133,6 +135,7 @@ private:
     std::string adminPin_ = "1234";
     Panel screen_;
     Panel menuScreen_;
+    Panel checkoutScreen_;
     Panel receiptScreen_;
     Panel helpScreen_;
     Panel historyScreen_;

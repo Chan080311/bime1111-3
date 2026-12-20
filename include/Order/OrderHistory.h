@@ -26,6 +26,8 @@ struct OrderRecord {
     std::string timestamp{};          ///< Local time formatted as YYYY-MM-DD HH:MM:SS (optional).
     std::string couponCode{};         ///< Applied coupon code, if any.
     int discount = 0;               ///< Total discount applied in dollars.
+    int roseFee = 0;
+    std::string note;
 
     /// @return Total number of portions across all lines in this order.
     int itemCount() const;
@@ -61,6 +63,9 @@ public:
 
     /// @brief Finds an order by its code, matching ASCII letters ignoring case.
     const OrderRecord* findByCode(std::string_view code) const;
+
+    /// @brief Finds the most recent order placed at the given restaurant ID.
+    const OrderRecord* findLatestByRestaurantId(int restaurantId) const;
 
 private:
     std::vector<OrderRecord> records_;  ///< Stored oldest first.

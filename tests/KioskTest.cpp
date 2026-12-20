@@ -214,6 +214,8 @@ TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {
     ASSERT_TRUE(kiosk.handle("B1 #no cilantro"));
 
     ASSERT_TRUE(kiosk.handle("pay"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Checkout);
+    ASSERT_TRUE(kiosk.handle("n"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
     EXPECT_TRUE(cart.empty());
     const auto receipt = render(app);
@@ -226,6 +228,7 @@ TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {
     EXPECT_NE(receipt.find("Delivery fee"), std::string::npos);
     EXPECT_NE(receipt.find("$20"), std::string::npos);
     EXPECT_NE(receipt.find("$115", receipt.find("Total paid")), std::string::npos);
+    EXPECT_NE(receipt.find("Note: \xE4\xB8\x80\xE5\x80\x8B\xE4\xBA\xBA\xE4\xB9\x9F\xE8\xA6\x81\xE5\xA5\xBD\xE5\xA5\xBD\xE7\x94\x9F\xE6\xB4\xBB"), std::string::npos);
     EXPECT_NE(receipt.find("Thank you"), std::string::npos);
 
     ASSERT_TRUE(kiosk.handle("pay"));
@@ -238,6 +241,7 @@ TEST_F(KioskTest, AddsUndoesAndPaysForItemsBeforeReturningToRestaurants) {
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_TRUE(kiosk.handle("A1"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));
     EXPECT_NE(render(app).find("Order #002"), std::string::npos);
     EXPECT_EQ(render(app).find("Note: no cilantro"), std::string::npos);
 }
@@ -344,6 +348,8 @@ TEST_F(KioskTest, CommandsIgnoreCaseButNotesKeepIt) {
     ASSERT_TRUE(kiosk.handle("B"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
     ASSERT_TRUE(kiosk.handle("PAY"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Checkout);
+    ASSERT_TRUE(kiosk.handle("N"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
     ASSERT_TRUE(kiosk.handle(""));
     ASSERT_TRUE(kiosk.handle("HISTORY"));
@@ -389,7 +395,7 @@ TEST(KioskMenuTest, PaginatesLongMenusWhileKeepingTheCartVisible) {
 }
 
 TEST_F(KioskTest, ScriptedRunShowsReceiptAndReturnsToRestaurantsWithoutEscapes) {
-    std::istringstream in("open 101\nA1x2\npay\n\nq\n");
+    std::istringstream in("open 101\nA1x2\npay\nn\n\nq\n");
     std::ostringstream out;
     kiosk.run(in, out, false);
 
@@ -430,6 +436,7 @@ TEST_F(KioskTest, RecordsHistoryNewestFirstAndOpensOrderDetailsByCode) {
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_TRUE(kiosk.handle("A1x2 B1 #no cilantro"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));
     EXPECT_NE(render(app).find("101A01"), std::string::npos);
     ASSERT_TRUE(kiosk.handle(""));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
@@ -438,6 +445,7 @@ TEST_F(KioskTest, RecordsHistoryNewestFirstAndOpensOrderDetailsByCode) {
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_TRUE(kiosk.handle("B1"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));
     EXPECT_NE(render(app).find("101A02"), std::string::npos);
     ASSERT_TRUE(kiosk.handle(""));
 
@@ -486,6 +494,104 @@ TEST_F(KioskTest, RecordsHistoryNewestFirstAndOpensOrderDetailsByCode) {
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
     EXPECT_EQ(app.session().cart().itemCount(), 1);
     EXPECT_FALSE(kiosk.handle("q"));
+}
+
+TEST_F(KioskTest, CheckoutPromptsForRoseAddonAndUpdatesReceiptHistoryAndGrandTotal) {
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("A1"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Checkout);
+
+    const auto checkoutView = render(app);
+    EXPECT_NE(checkoutView.find("Add a rose to your delivery?"), std::string::npos);
+    EXPECT_NE(checkoutView.find("+$50"), std::string::npos);
+    EXPECT_NE(checkoutView.find("$55"), std::string::npos);
+    EXPECT_NE(checkoutView.find("$105"), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle("maybe"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Checkout);
+    EXPECT_EQ(kiosk.message(), "Enter y to add a rose ($50), n to skip, or b to go back.");
+
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+    EXPECT_EQ(app.session().cart().itemCount(), 1);
+
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("y"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
+    EXPECT_EQ(kiosk.message(), "Your order is confirmed with a rose.");
+    const auto receipt = render(app);
+    EXPECT_NE(receipt.find("Rose add-on"), std::string::npos);
+    EXPECT_NE(receipt.find("$50"), std::string::npos);
+    EXPECT_NE(receipt.find("$105"), std::string::npos);
+    EXPECT_NE(receipt.find("Note: \xE8\xAE\x93\xE8\x8A\xB1\xE4\xBB\xA3\xE6\x9B\xBF\xE6\x88\x91\xE9\x99\xAA\xE5\x9C\xA8\xE4\xBD\xA0\xE6\x97\x81\xE9\x82\x8A"), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle(""));
+    ASSERT_TRUE(kiosk.handle("history"));
+    ASSERT_TRUE(kiosk.handle("101A01"));
+    const auto detail = render(app);
+    EXPECT_NE(detail.find("Rose add-on"), std::string::npos);
+    EXPECT_NE(detail.find("$105"), std::string::npos);
+    EXPECT_NE(detail.find("Note: \xE8\xAE\x93\xE8\x8A\xB1\xE4\xBB\xA3\xE6\x9B\xBF\xE6\x88\x91\xE9\x99\xAA\xE5\x9C\xA8\xE4\xBD\xA0\xE6\x97\x81\xE9\x82\x8A"), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle("b"));
+    ASSERT_TRUE(kiosk.handle("grand total"));
+    const auto grandTotal = render(app);
+    EXPECT_NE(grandTotal.find("Rose add-on"), std::string::npos);
+    EXPECT_NE(grandTotal.find("$105"), std::string::npos);
+}
+
+TEST_F(KioskTest, RemindsLastOrderWhenReopeningRestaurantMenu) {
+    ASSERT_TRUE(kiosk.handle("101"));
+    EXPECT_EQ(kiosk.message(), "Choose an item by typing its code.");
+
+    ASSERT_TRUE(kiosk.handle("A1x2 B1 #no cilantro"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("y"));
+    ASSERT_TRUE(kiosk.handle(""));
+
+    ASSERT_TRUE(kiosk.handle("102"));
+    EXPECT_EQ(kiosk.message(), "This restaurant has no menu yet. Type b to go back.");
+    ASSERT_TRUE(kiosk.handle("b"));
+
+    ASSERT_TRUE(kiosk.handle("101"));
+    const std::string expectedFirst =
+        "Last order (101A01): 2 \xC3\x97 Rice, 1 \xC3\x97 Soup (#no cilantro), Rose add-on. Type again to reorder.";
+    EXPECT_EQ(kiosk.message(), expectedFirst);
+    EXPECT_NE(render(app).find("Last order (101A01): 2 \xC3\x97 Rice, 1 \xC3\x97 Soup (#no cilantro), Rose add-on."), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle("B1"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));
+    ASSERT_TRUE(kiosk.handle(""));
+
+    ASSERT_TRUE(kiosk.handle("101"));
+    EXPECT_EQ(kiosk.message(), "Last order (101A02): 1 \xC3\x97 Soup. Type again to reorder.");
+}
+
+TEST_F(KioskTest, AgainReordersLastOrderWithNotesAndReportsMissingHistory) {
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("again"));
+    EXPECT_EQ(kiosk.message(), "No previous order at this restaurant yet.");
+    EXPECT_TRUE(app.session().cart().empty());
+
+    ASSERT_TRUE(kiosk.handle("A1x2 B1 #no cilantro"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));
+    ASSERT_TRUE(kiosk.handle(""));
+
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("again"));
+    const auto& cart = app.session().cart();
+    ASSERT_EQ(cart.lines().size(), 2u);
+    EXPECT_EQ(cart.lines()[0].code, "A1");
+    EXPECT_EQ(cart.lines()[0].quantity, 2);
+    EXPECT_EQ(cart.lines()[0].note, "");
+    EXPECT_EQ(cart.lines()[1].code, "B1");
+    EXPECT_EQ(cart.lines()[1].quantity, 1);
+    EXPECT_EQ(cart.lines()[1].note, "no cilantro");
+    EXPECT_EQ(kiosk.message(),
+              "Added last order (101A01): 2 \xC3\x97 Rice, 1 \xC3\x97 Soup (#no cilantro).");
 }
 
 }  // namespace
