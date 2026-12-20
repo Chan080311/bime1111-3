@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,冰 Sweets,芒果雪花冰 Mango shaved ice,130,no,
-A2,冰 Sweets,紅豆湯 Red bean soup,65,yes,veg
-A3,冰 Sweets,仙草凍 Grass jelly,50,no,veg
-B1,飲品 Drinks,冬瓜檸檬 Winter melon lime,60,no,
-B2,飲品 Drinks,珍珠奶茶 Pearl milk tea,65,no,
-B3,飲品 Drinks,桂花烏龍 Osmanthus oolong,55,no,
+code,category,name,price,soldOut,tags,stock
+A1,冰 Sweets,芒果雪花冰 Mango shaved ice,130,no,,30
+A2,冰 Sweets,紅豆湯 Red bean soup,65,yes,veg,0
+A3,冰 Sweets,仙草凍 Grass jelly,50,no,veg,30
+B1,飲品 Drinks,冬瓜檸檬 Winter melon lime,60,no,,30
+B2,飲品 Drinks,珍珠奶茶 Pearl milk tea,65,no,,30
+B3,飲品 Drinks,桂花烏龍 Osmanthus oolong,55,no,,30

@@ -10,6 +10,7 @@
    B2,Soup,Miso soup,25,yes,veg;light
    @endverbatim
  * soldOut is yes/no (or true/false, 1/0). tags are separated by ';'.
+ * Optional seventh field stock stores remaining portions. Legacy rows default to 100 (0 if sold out).
  */
 #ifndef FOODPANDA_MENU_GETMENUDATA_H
 #define FOODPANDA_MENU_GETMENUDATA_H

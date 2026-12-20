@@ -19,6 +19,10 @@ struct MenuItem {
     int price = 0;                  ///< In dollars, >= 0.
     bool soldOut = false;           ///< Sold-out dishes are shown but cannot be ordered.
     std::vector<std::string> tags;  ///< Short labels such as "veg" or "hot".
+    static constexpr int kDefaultStock = 100;
+    static constexpr int kMaxStock = 999999;
+    int stock = kDefaultStock;       ///< Physical portions remaining.
+    std::vector<std::string> components = {}; ///< Derived set meal: component codes, including repeats.
 };
 
 /**

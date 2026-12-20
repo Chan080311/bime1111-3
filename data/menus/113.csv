@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,滷味 Braise,滷豆腐 Braised tofu,30,no,veg
-A2,滷味 Braise,滷牛腱 Braised beef,100,yes,
-A3,滷味 Braise,滷米血 Braised rice cake,35,no,
-B1,小菜 Sides,滷蛋 Braised egg,15,no,
-B2,小菜 Sides,海帶 Kelp,25,no,veg
-B3,小菜 Sides,燙青菜 Blanched greens,40,no,veg
+code,category,name,price,soldOut,tags,stock
+A1,滷味 Braise,滷豆腐 Braised tofu,30,no,veg,30
+A2,滷味 Braise,滷牛腱 Braised beef,100,yes,,0
+A3,滷味 Braise,滷米血 Braised rice cake,35,no,,30
+B1,小菜 Sides,滷蛋 Braised egg,15,no,,30
+B2,小菜 Sides,海帶 Kelp,25,no,veg,30
+B3,小菜 Sides,燙青菜 Blanched greens,40,no,veg,30

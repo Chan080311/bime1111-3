@@ -7,15 +7,15 @@
 
 #include <cstddef>
 
-inline constexpr int kMenuCellWidth = 47;
+inline constexpr int kMenuCellWidth = 63;
 inline constexpr int kMenuContentWidth = kMenuCellWidth - 2;
 inline constexpr int kCartContentWidth = ui::kWidth - kMenuCellWidth - 5;
 
 /// Renders the rows of one menu page. The surrounding panel adds the frame.
 class MenuList : public Renderable {
 public:
-    MenuList(const Menu& menu, bool color, int pageSize = 5)
-        : menu_(menu), color_(color), pageSize_(pageSize) {}
+    MenuList(const Menu& menu, bool color, int pageSize = 5, const Cart* cart = nullptr)
+        : menu_(menu), color_(color), pageSize_(pageSize), cart_(cart) {}
     void firstPage() { page_ = 0; }
     void setPageSize(int pageSize);
     int getPageSize() const { return pageSize_; }
@@ -29,6 +29,7 @@ private:
     bool color_;
     int pageSize_;
     std::size_t page_ = 0;
+    const Cart* cart_;
 };
 
 class CartView : public Renderable {

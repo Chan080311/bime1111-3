@@ -39,7 +39,7 @@ public:
         ui::row(out, "101A01 / reorder   View order details or load a past order into cart");
         ui::row(out, "grand total        View total spending and item breakdown");
         ui::row(out, "stats [ID] / export  View sales & peak-hour chart or export CSV");
-        ui::row(out, "admin              Merchant panel (PIN 1234): price & soldout edits");
+        ui::row(out, "admin              Merchant panel (PIN 1234): prices, stock and new dishes");
         ui::row(out, "update ID FEE RATING   Change a delivery fee and rating (0 to 50)");
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, "help / ?  Show these commands    q  Quit (auto-saves active cart)");
@@ -165,7 +165,8 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     adminScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
         std::initializer_list<std::string_view>{
             "open ID  Select store    price A1 50  Edit price    soldout A1  Toggle stock",
-            "lock  Lock admin    b  Back    q  Quit"
+            "restock A1 10  Add stock    setstock A1 20  Set stock",
+            "additem A9 50 20 \"Rice\" \"New dish\"    lock / b / q"
         }, "Admin > "));
 
     auto favoritesView = std::make_unique<FavoritesView>(history_, color_);
@@ -229,7 +230,7 @@ CartRestoreResult DeliveryApp::restoreCartItems(const std::vector<CartLine>& ite
             continue;
         }
         try {
-            session_.cart().add(*item, line.quantity, line.note);
+            session_.cart().add(*item, line.quantity, line.note, &session_.menu());
             ++result.restoredLines;
         } catch (const std::invalid_argument& e) {
             result.skippedReasons.push_back(line.code + " (" + e.what() + ")");
@@ -266,13 +267,15 @@ void DeliveryApp::checkout() {
     const int discount = applied.totalSaved();
     const std::string couponCode = discount > 0 ? applied.code : "";
     const int total = std::max(0, session_.cart().total() + deliveryFee - discount);
-    const int number = session_.placeOrder();
+    if (lines.empty()) throw std::logic_error("The cart is empty");
+    const int number = session_.nextOrderNumber();
     const std::string code = makeOrderCode(restaurant.id, number);
     const std::string ts = storage::currentTimestamp();
     OrderRecord record{number, code, restaurant, lines, total, deliveryFee, ts, couponCode, discount};
     if (!orderLogPath_.empty()) {
         storage::appendOrder(orderLogPath_, record);
     }
+    session_.placeOrder();
     history_.add(std::move(record));
     discardDraft();
     const KitchenTicket ticket = kitchen_.enqueue(lines);

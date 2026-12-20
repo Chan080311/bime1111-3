@@ -45,9 +45,9 @@ void expectWidths(const std::string& screen) {
     for (std::string row; std::getline(rows, row);) {
         SCOPED_TRACE(row);
         const auto width = text::displayWidth(row);
-        EXPECT_LE(width, 80);
+        EXPECT_LE(width, ui::kWidth);
         if (row.compare(0, 2, "\xE2\x94") == 0) {
-            EXPECT_EQ(width, 80);
+            EXPECT_EQ(width, ui::kWidth);
         }
     }
 }
@@ -119,7 +119,7 @@ TEST(ScreenTest, ColoredScreensKeepExactWidthsWithChineseText) {
     app.showPage(DeliveryApp::Page::Menu);
     app.setMessage("This dish is sold out.", ui::Style::Error);
     const auto menu = render(app);
-    EXPECT_NE(menu.find("\x1B[2msold out"), std::string::npos);
+    EXPECT_NE(menu.find("0 sold out"), std::string::npos);
     EXPECT_NE(menu.find("\x1B[33m [hot]"), std::string::npos);
     EXPECT_NE(menu.find("\x1B[31m"), std::string::npos);
     expectWidths(menu);
@@ -130,7 +130,7 @@ TEST(ScreenTest, ColoredScreensKeepExactWidthsWithChineseText) {
         if (row.find("A1") == std::string::npos || row.find("Note:") != std::string::npos) continue;
         const auto divider = row.find(kVertical, sizeof(kVertical) - 1);
         if (divider == std::string::npos) continue;
-        EXPECT_EQ(text::displayWidth(row.substr(0, divider)), 48);
+        EXPECT_EQ(text::displayWidth(row.substr(0, divider)), kMenuCellWidth + 1);
         sawSideBySide = row.find("2 \xC3\x97", divider) != std::string::npos;
     }
     EXPECT_TRUE(sawSideBySide);
@@ -165,7 +165,7 @@ TEST(ScreenTest, PhoneMenuCentersTheFullRestaurant107QrInBothColorModes) {
         EXPECT_NE(withoutCsi(screen).find("FoodPanda  /  Phone menu" + std::string(ui::kDot) + name),
                   std::string::npos);
         const auto code = encodeQr(menuQrText(name, session.menu()), QrErrorCorrection::Low);
-        const std::string indent((80 - code.size - 8) / 2, ' ');
+        const std::string indent((ui::kWidth - code.size - 8) / 2, ' ');
         std::string expected = "\n";
         for (const auto& line : renderQr(code, color)) expected += indent + line + '\n';
         EXPECT_NE(screen.find(expected), std::string::npos);

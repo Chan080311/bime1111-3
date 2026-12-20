@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <optional>
+#include <iomanip>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -171,7 +172,7 @@ bool Kiosk::handle(const std::string& line) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
         else if (single && command == "pay") {
             if (app_.session().cart().empty()) app_.setMessage("Add an item before checking out.", Style::Error);
-            else { app_.checkout(); app_.setMessage("Your order is confirmed.", Style::Success); }
+            else checkout();
         } else if (single && command == "u") {
             if (app_.session().cart().undo()) {
                 app_.persistDraft();
@@ -291,7 +292,7 @@ void Kiosk::refreshSpinChoices() {
     for (const auto& restaurant : app_.data().getFilteredAndSorted()) {
         const Menu menu = menuFor(restaurant.id);
         for (const auto& item : menu.items()) {
-            if (item.soldOut || (app_.spinBudget() >= 0 && item.price > app_.spinBudget())) continue;
+            if (item.soldOut || item.stock == 0 || (app_.spinBudget() >= 0 && item.price > app_.spinBudget())) continue;
             bool vegetarian = false;
             for (const auto& tag : item.tags) {
                 std::string normalized = tag;
@@ -743,9 +744,9 @@ void Kiosk::handleAdminCommand(const std::string& line) {
                 return;
             }
             state.restaurant = *found;
-            state.menu = loadMenu_(id);
+            state.menu = baseMenuFor(id);
             app_.setMessage("Editing #" + std::to_string(id) + " " + found->name +
-                                ". Use price CODE AMOUNT or soldout CODE.",
+                                ". Use price, soldout, restock, setstock or additem.",
                             Style::Success);
             return;
         }
@@ -780,11 +781,50 @@ void Kiosk::handleAdminCommand(const std::string& line) {
                 return;
             }
             Menu updatedMenu(items);
-            if (saveMenu_) saveMenu_(state.restaurant->id, updatedMenu);
+            storeMenu(state.restaurant->id, updatedMenu);
             state.menu = std::move(updatedMenu);
             app_.setMessage("Updated " + target + " (" + dishName + ") price to " +
                                 ui::formatPrice(newPrice) + ".",
                             Style::Success);
+        } else if (command == "restock" || command == "setstock") {
+            input >> arg1 >> arg2;
+            if (arg1.empty() || arg2.empty() || (input >> extra))
+                throw std::invalid_argument("Use restock CODE QTY or setstock CODE QTY.");
+            const int quantity = integer(arg2, "Stock must be a whole number.");
+            if (quantity < (command == "restock" ? 1 : 0) || quantity > MenuItem::kMaxStock)
+                throw std::invalid_argument("Invalid stock quantity.");
+            auto items = state.menu.items();
+            const auto target = normalizeItemCode(arg1);
+            auto it = std::find_if(items.begin(), items.end(), [&](const MenuItem& item) {
+                return item.code == target;
+            });
+            if (it == items.end()) throw std::invalid_argument("Dish " + target + " was not found.");
+            if (command == "restock" && quantity > MenuItem::kMaxStock - it->stock)
+                throw std::invalid_argument("Stock exceeds 999999.");
+            it->stock = command == "restock" ? it->stock + quantity : quantity;
+            it->soldOut = it->stock == 0;
+            const std::string message = target + " stock: " + std::to_string(it->stock);
+            Menu updatedMenu(items);
+            storeMenu(state.restaurant->id, updatedMenu);
+            state.menu = std::move(updatedMenu);
+            app_.setMessage(message, Style::Success);
+        } else if (command == "additem") {
+            std::string price, stock, category, name;
+            if (!(input >> arg1 >> price >> stock >> std::quoted(category) >> std::quoted(name)) ||
+                (input >> extra) || category.empty() || name.empty())
+                throw std::invalid_argument("Use additem CODE PRICE QTY \"CATEGORY\" \"NAME\".");
+            const auto code = normalizeItemCode(arg1);
+            for (const auto& deal : dealsFor(state.restaurant->id))
+                if (normalizeItemCode(deal.code) == code)
+                    throw std::invalid_argument("Code is reserved for a set meal.");
+            const int amount = integer(price, "Price must be a whole number.");
+            const int quantity = integer(stock, "Stock must be a whole number.");
+            auto items = state.menu.items();
+            items.push_back(MenuItem{code, category, name, amount, quantity == 0, {}, quantity});
+            Menu updatedMenu(items);
+            storeMenu(state.restaurant->id, updatedMenu);
+            state.menu = std::move(updatedMenu);
+            app_.setMessage("Added new dish " + code + ".", Style::Success);
         } else if (command == "soldout" || command == "stock") {
             input >> arg1;
             if (arg1.empty() || (input >> extra)) {
@@ -797,6 +837,8 @@ void Kiosk::handleAdminCommand(const std::string& line) {
             std::string dishName;
             for (auto& item : items) {
                 if (item.code == target) {
+                    if ((item.soldOut || item.stock == 0) && item.stock == 0)
+                        throw std::invalid_argument("Use restock to replenish an empty dish.");
                     item.soldOut = !item.soldOut;
                     nowSoldOut = item.soldOut;
                     dishName = item.name;
@@ -809,14 +851,14 @@ void Kiosk::handleAdminCommand(const std::string& line) {
                 return;
             }
             Menu updatedMenu(items);
-            if (saveMenu_) saveMenu_(state.restaurant->id, updatedMenu);
+            storeMenu(state.restaurant->id, updatedMenu);
             state.menu = std::move(updatedMenu);
             app_.setMessage(target + " (" + dishName + ") marked as " +
                                 std::string(nowSoldOut ? "SOLD OUT" : "IN STOCK") + ".",
                             Style::Success);
         } else {
             throw std::invalid_argument(
-                "Use price CODE AMOUNT, soldout CODE, open ID, lock, or b.");
+                "Use price, soldout, restock, setstock, additem, open, lock, or b.");
         }
     } catch (const std::exception& e) {
         app_.setMessage(e.what(), Style::Error);
@@ -944,7 +986,8 @@ void Kiosk::openRestaurant(int id, bool preserveCart) {
         return;
     }
     const Menu menu = menuFor(id);
-    app_.session().open(*restaurant, menu, !preserveCart);
+    app_.session().open(*restaurant, menu, !preserveCart || !app_.session().isOpen() ||
+                        app_.session().restaurant().id != id);
     menuOpenedFromSpin_ = preserveCart;
     app_.menuList().firstPage();
     app_.showPage(DeliveryApp::Page::Menu);
@@ -984,8 +1027,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         if (session.cart().empty()) {
             app_.setMessage("Add an item before checking out.", Style::Error);
         } else {
-            app_.checkout();
-            app_.setMessage("Your order is confirmed.", Style::Success);
+            checkout();
         }
     } else if (single && command == "qr") {
         if (session.menu().empty()) {
@@ -1008,8 +1050,52 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
     }
 }
 
+Menu Kiosk::baseMenuFor(int id) const {
+    const auto it = editedMenus_.find(id);
+    return it == editedMenus_.end() ? loadMenu_(id) : it->second;
+}
+
+void Kiosk::storeMenu(int id, const Menu& menu) {
+    if (saveMenu_) saveMenu_(id, menu);
+    else editedMenus_[id] = menu;
+}
+
+void Kiosk::checkout() {
+    auto& session = app_.session();
+    try {
+        const int id = session.restaurant().id;
+        const Menu original = baseMenuFor(id);
+        const auto deals = dealsFor(id);
+        const Menu current = withDeals(original, deals);
+        // Revalidate every line against the latest stock, shared by individual dishes and sets.
+        Cart verified;
+        for (const auto& line : session.cart().lines()) {
+            const auto* dish = current.find(line.code);
+            if (!dish) throw std::invalid_argument(line.code + " is no longer on the menu");
+            verified.add(*dish, line.quantity, line.note, &current);
+        }
+        auto items = original.items();
+        for (auto& item : items)
+            item.stock -= static_cast<int>(verified.stockUsed(item.code, current));
+        const Menu updated(items);
+        storeMenu(id, updated);
+        try {
+            app_.checkout();
+        } catch (...) {
+            // Best-effort rollback if order persistence fails.
+            storeMenu(id, original);
+            throw;
+        }
+        session.open(session.restaurant(),
+                     withDeals(translateMenu(id, updated, app_.language()), deals), false);
+        app_.setMessage("Your order is confirmed.", Style::Success);
+    } catch (const std::exception& e) {
+        app_.setMessage(e.what(), Style::Error);
+    }
+}
+
 Menu Kiosk::menuFor(int id) const {
-    return withDeals(translateMenu(id, loadMenu_(id), app_.language()), dealsFor(id));
+    return withDeals(translateMenu(id, baseMenuFor(id), app_.language()), dealsFor(id));
 }
 
 std::vector<Deal> Kiosk::dealsFor(int id) const {
@@ -1105,7 +1191,7 @@ void Kiosk::addOrderLine(const std::string& line) {
             continue;
         }
         try {
-            session.cart().add(*item, request.quantity, request.note);
+            session.cart().add(*item, request.quantity, request.note, &session.menu());
             added.push_back(std::to_string(request.quantity) + ui::kTimes + item->name);
         } catch (const std::invalid_argument& e) {
             problems.push_back(std::string(e.what()) + ".");

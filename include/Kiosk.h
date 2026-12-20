@@ -5,6 +5,7 @@
 #include "Menu/Deal.h"
 
 #include <functional>
+#include <map>
 #include <istream>
 #include <optional>
 #include <ostream>
@@ -53,6 +54,10 @@ private:
     void switchLanguage(const std::string& line);
     /// The menu of @p id from the loader, translated to the current language.
     Menu menuFor(int id) const;
+    Menu baseMenuFor(int id) const;
+    void storeMenu(int id, const Menu& menu);
+    void checkout();
+    std::map<int, Menu> editedMenus_;
     std::vector<Deal> dealsFor(int id) const;
     void addOrderLine(const std::string& line);
     void recommendCombo(const std::string& line);

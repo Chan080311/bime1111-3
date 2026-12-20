@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,壽司 Sushi,鮭魚握壽司 Salmon sushi,150,no,
-A2,壽司 Sushi,玉子燒 Egg omelet,65,no,veg
-A3,壽司 Sushi,豆腐田樂 Tofu dengaku,60,no,veg
-B1,小食 Sides,鮭魚丼 Salmon don,150,no,
-B2,小食 Sides,炸蝦捲 Shrimp roll,85,no,
-B3,小食 Sides,味噌湯 Miso soup,45,no,veg
+code,category,name,price,soldOut,tags,stock
+A1,壽司 Sushi,鮭魚握壽司 Salmon sushi,150,no,,30
+A2,壽司 Sushi,玉子燒 Egg omelet,65,no,veg,30
+A3,壽司 Sushi,豆腐田樂 Tofu dengaku,60,no,veg,30
+B1,小食 Sides,鮭魚丼 Salmon don,150,no,,30
+B2,小食 Sides,炸蝦捲 Shrimp roll,85,no,,30
+B3,小食 Sides,味噌湯 Miso soup,45,no,veg,30

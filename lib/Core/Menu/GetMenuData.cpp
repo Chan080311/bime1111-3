@@ -49,10 +49,12 @@ Menu readMenu(std::ifstream& file, const std::string& path) {
         if (line.empty()) continue;
         try {
             const auto fields = csv::splitLine(line);
-            if (fields.size() != 6) throw std::runtime_error("expected 6 fields, got " + std::to_string(fields.size()));
+            if (fields.size() != 6 && fields.size() != 7) throw std::runtime_error("expected 6 or 7 fields, got " + std::to_string(fields.size()));
             // Use Menu's validation and code normalization for each row.
             const Menu row({{fields[0], fields[1], fields[2], csv::parseInt(fields[3], "price"),
-                             parseSoldOut(fields[4]), parseTags(fields[5])}});
+                             parseSoldOut(fields[4]), parseTags(fields[5]),
+                             fields.size() == 7 ? csv::parseInt(fields[6], "stock") :
+                                 (parseSoldOut(fields[4]) ? 0 : MenuItem::kDefaultStock)}});
             const auto& item = row.items().front();
             if (!codes.insert(item.code).second) {
                 throw std::invalid_argument("Duplicate menu code " + item.code);
@@ -96,7 +98,7 @@ void saveMenuData(const std::string& path, const Menu& menu) {
     std::ofstream out(tempPath, std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("Cannot open menu file for writing: " + path);
 
-    out << "code,category,name,price,soldOut,tags\n";
+    out << "code,category,name,price,soldOut,tags,stock\n";
     for (const auto& item : menu.items()) {
         out << csv::joinLine({
             item.code,
@@ -105,6 +107,7 @@ void saveMenuData(const std::string& path, const Menu& menu) {
             std::to_string(item.price),
             item.soldOut ? "yes" : "no",
             joinTags(item.tags),
+            std::to_string(item.stock),
         }) << '\n';
     }
     out.flush();

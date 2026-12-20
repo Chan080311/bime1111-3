@@ -57,9 +57,9 @@ void expectExact80Columns(const std::string& rendered) {
     for (std::string row; std::getline(rows, row);) {
         SCOPED_TRACE(row);
         const int width = text::displayWidth(row);
-        EXPECT_LE(width, 80);
+        EXPECT_LE(width, ui::kWidth);
         if (row.compare(0, 2, "\xE2\x94") == 0) {
-            EXPECT_EQ(width, 80);
+            EXPECT_EQ(width, ui::kWidth);
         }
     }
 }

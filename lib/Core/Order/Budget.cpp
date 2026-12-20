@@ -119,7 +119,7 @@ std::string BudgetPick::orderCode() const {
 }
 
 bool allowedByFilter(const MenuItem& item, const BudgetFilter& filter) {
-    if (item.soldOut) return false;
+    if (item.soldOut || item.stock == 0) return false;
     if (filter.vegetarianOnly && !hasTag(item, "veg")) return false;
     if (filter.noSpicy && hasTag(item, "hot")) return false;
     return true;

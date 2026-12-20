@@ -10,7 +10,7 @@ namespace {
 class MenuColumns : public Panel {
 public:
     MenuColumns(const OrderSession& session, bool color, int pageSize) {
-        auto menu = std::make_unique<MenuList>(session.menu(), color, pageSize);
+        auto menu = std::make_unique<MenuList>(session.menu(), color, pageSize, &session.cart());
         list_ = menu.get();
         addComponent(std::move(menu));
         auto cart = std::make_unique<CartView>(session, color);

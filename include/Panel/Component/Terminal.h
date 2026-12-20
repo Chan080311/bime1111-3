@@ -8,7 +8,7 @@
 
 namespace ui {
 
-inline constexpr int kWidth = 80;
+inline constexpr int kWidth = 96;
 inline constexpr int kContentWidth = kWidth - 4;
 inline constexpr char kVertical[] = "\xE2\x94\x82";
 inline constexpr char kDot[] = " \xC2\xB7 ";

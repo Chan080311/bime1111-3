@@ -8,7 +8,7 @@ std::string menuQrText(const std::string& restaurantName, const Menu& menu) {
         for (const MenuItem& item : menu.items()) {
             if (item.category != category) continue;
             text += item.code + ' ' + item.name + " $" + std::to_string(item.price);
-            if (item.soldOut) text += " (sold out)";
+            if (item.soldOut || item.stock == 0) text += " (sold out)";
             text += '\n';
         }
     }

@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,炸物 Fried,鹽酥雞 Popcorn chicken,80,no,hot
-A2,炸物 Fried,雞排 Fried chicken steak,95,yes,
-A3,炸物 Fried,甜不辣 Tempura fish cake,50,no,
-B1,飲料 Drinks,冬瓜茶 Winter melon tea,35,no,
-B2,飲料 Drinks,無糖綠茶 Unsweet tea,35,no,
-B3,飲料 Drinks,可樂 Cola,30,no,
+code,category,name,price,soldOut,tags,stock
+A1,炸物 Fried,鹽酥雞 Popcorn chicken,80,no,hot,30
+A2,炸物 Fried,雞排 Fried chicken steak,95,yes,,0
+A3,炸物 Fried,甜不辣 Tempura fish cake,50,no,,30
+B1,飲料 Drinks,冬瓜茶 Winter melon tea,35,no,,30
+B2,飲料 Drinks,無糖綠茶 Unsweet tea,35,no,,30
+B3,飲料 Drinks,可樂 Cola,30,no,,30

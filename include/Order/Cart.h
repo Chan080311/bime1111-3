@@ -41,7 +41,11 @@ public:
      *         1..kMaxQuantity, or the line would hold more than kMaxQuantity;
      *         the cart is unchanged.
      */
-    void add(const MenuItem& item, int quantity, const std::string& note = "");
+    void add(const MenuItem& item, int quantity, const std::string& note = "", const Menu* menu = nullptr);
+    /// Physical portions reserved by all cart lines, including set meals.
+    long long stockUsed(std::string_view code, const Menu& menu) const;
+    /// Additional portions (or complete sets) that can still be added.
+    int remaining(const MenuItem& item, const Menu& menu) const;
     /**
      * @brief Takes back the last add().
      * @return false if there was nothing to undo.

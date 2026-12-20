@@ -1,7 +1,7 @@
-code,category,name,price,soldOut,tags
-A1,早餐 Breakfast,蛋餅 Egg crepe,45,no,veg
-A2,早餐 Breakfast,起司蛋餅 Cheese egg crepe,55,yes,veg
-A3,早餐 Breakfast,蘿蔔糕 Radish cake,45,no,veg
-B1,飲品 Drinks,豆漿 Soy milk,30,no,veg
-B2,飲品 Drinks,紅茶 Black tea,35,no,
-B3,飲品 Drinks,奶茶 Milk tea,40,no,
+code,category,name,price,soldOut,tags,stock
+A1,早餐 Breakfast,蛋餅 Egg crepe,45,no,veg,30
+A2,早餐 Breakfast,起司蛋餅 Cheese egg crepe,55,yes,veg,0
+A3,早餐 Breakfast,蘿蔔糕 Radish cake,45,no,veg,30
+B1,飲品 Drinks,豆漿 Soy milk,30,no,veg,30
+B2,飲品 Drinks,紅茶 Black tea,35,no,,30
+B3,飲品 Drinks,奶茶 Milk tea,40,no,,30

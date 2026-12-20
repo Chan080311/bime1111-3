@@ -15,24 +15,29 @@ std::string tagsFor(const MenuItem& item) {
     return tags;
 }
 
-std::vector<std::string> itemRows(const MenuItem& item, bool color) {
+std::vector<std::string> itemRows(const MenuItem& item, bool color, int remaining) {
     const int codeWidth = std::max(4, text::displayWidth(item.code));
-    const std::string price = item.soldOut ? "sold out" : ui::formatPrice(item.price);
+    const bool unavailable = item.soldOut || remaining == 0;
+    const std::string price = ui::formatPrice(item.price);
+    const std::string stock = unavailable ? "0 sold out" : std::to_string(remaining);
     const int priceWidth = std::max(8, text::displayWidth(price));
-    const int nameWidth = kMenuContentWidth - codeWidth - priceWidth - 2;
+    const int stockWidth = 12;
+    const int nameWidth = kMenuContentWidth - codeWidth - priceWidth - stockWidth - 3;
     const std::string tags = tagsFor(item);
     const std::string name = text::singleLine(item.name);
     const bool tagsFit = text::displayWidth(name + tags) <= nameWidth;
     auto itemLabel = ui::styled(ui::clip(name, nameWidth),
-                                item.soldOut ? ui::Style::Dim : ui::Style::Plain, color);
+                                unavailable ? ui::Style::Dim : ui::Style::Plain, color);
     if (tagsFit) itemLabel += ui::styled(tags, ui::Style::Warning, color);
     const int gap = nameWidth - text::displayWidth(itemLabel);
     const auto code = ui::styled(text::padRight(item.code, codeWidth),
-                                 item.soldOut ? ui::Style::Dim : ui::Style::Bold, color);
+                                 unavailable ? ui::Style::Dim : ui::Style::Bold, color);
     const auto amount = ui::styled(text::padLeft(price, priceWidth),
-                                   item.soldOut ? ui::Style::Dim : ui::Style::Bold, color);
+                                   unavailable ? ui::Style::Dim : ui::Style::Bold, color);
     std::vector<std::string> rows{code + " " + itemLabel +
-                                 std::string(static_cast<std::size_t>(gap + 1), ' ') + amount};
+                                 std::string(static_cast<std::size_t>(gap + 1), ' ') + amount + " " +
+                                 ui::styled(text::padLeft(stock, stockWidth),
+                                     unavailable ? ui::Style::Dim : ui::Style::Plain, color)};
     if (!tagsFit && !tags.empty()) {
         rows.push_back(std::string(static_cast<std::size_t>(codeWidth), ' ') +
                        ui::styled(ui::clip(tags, kMenuContentWidth - codeWidth),
@@ -87,7 +92,8 @@ std::vector<std::vector<std::string>> MenuList::pages() const {
         }
 
         const bool needsHeading = !hasCategory || newCategory;
-        auto rows = itemRows(item, color_);
+        auto rows = itemRows(item, color_, cart_ ? cart_->remaining(item, menu_) :
+                             (item.soldOut ? 0 : item.stock));
         auto& page = result.back();
         if (needsHeading) {
             page.push_back(ui::styled(ui::clip(category, kMenuContentWidth), ui::Style::Bold, color_));
@@ -119,7 +125,8 @@ void MenuList::render(std::ostream& out) const {
     std::string heading = "Menu";
     if (all.size() > 1)
         heading += "  " + std::to_string(current + 1) + " / " + std::to_string(all.size());
-    out << ui::styled(heading, ui::Style::Bold, color_) << "\n\n";
+    out << ui::styled(heading, ui::Style::Bold, color_) << "\n";
+    out << text::padLeft("Price", kMenuContentWidth - 13) << text::padLeft("Remaining", 13) << '\n';
     for (const auto& row : all[current]) out << row << '\n';
 }
 
