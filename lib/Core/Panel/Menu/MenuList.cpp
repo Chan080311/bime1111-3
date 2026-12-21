@@ -135,14 +135,15 @@ void CartView::render(std::ostream& out) const {
     out << ui::amountRow(ui::styled("Your cart", ui::Style::Bold, color_),
                      std::to_string(count) + (count == 1 ? " item" : " items"), kCartContentWidth, color_)
         << '\n';
-    out << ui::amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << '\n';
+    int discount = 0;
     if (session_ && session_->coupon()) {
         const auto& coupon = *session_->coupon();
         const auto disc = session_->currentDiscount();
-        if (disc.totalSaved() > 0) {
+        discount = disc.totalSaved();
+        if (discount > 0) {
             out << ui::amountRow(
                        ui::styled("Coupon " + coupon.code, ui::Style::Success, color_),
-                       "-" + ui::formatPrice(disc.totalSaved()), kCartContentWidth, color_)
+                       "-" + ui::formatPrice(discount), kCartContentWidth, color_)
                 << '\n';
         } else {
             out << ui::styled(
@@ -152,6 +153,17 @@ void CartView::render(std::ostream& out) const {
                        ui::Style::Dim, color_)
                 << '\n';
         }
+    }
+    if (session_ && !cart_.empty()) {
+        // What will be paid, so a budget can be checked before pay. Same
+        // formula as DeliveryApp::checkout without the optional rose.
+        const int fee = session_->restaurant().deliveryFee;
+        out << ui::amountRow("Total + " + ui::formatPrice(fee) + " delivery",
+                             ui::formatPrice(std::max(0, cart_.total() + fee - discount)), kCartContentWidth,
+                             color_)
+            << '\n';
+    } else {
+        out << ui::amountRow("Total", ui::formatPrice(cart_.total()), kCartContentWidth, color_) << '\n';
     }
     out << '\n';
     if (cart_.empty()) out << ui::styled("Your cart is empty.", ui::Style::Dim, color_) << '\n';

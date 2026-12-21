@@ -139,6 +139,9 @@ bool Kiosk::handle(const std::string& line) {
     command = lowercase(command);
     const bool single = !(input >> extra);
     if (single && command == "q") return false;
+    // Only the very next command can confirm leaving the menu.
+    leaveConfirmed_ = leaveRequested_;
+    leaveRequested_ = false;
 
     if (app_.page() == DeliveryApp::Page::Receipt) {
         if (command.empty()) {
@@ -211,7 +214,7 @@ bool Kiosk::handle(const std::string& line) {
             std::string ignored, amount, extraArg;
             arguments >> ignored >> amount;
             arguments >> extraArg;
-            try { if (amount.empty() || !extraArg.empty()) throw std::invalid_argument("Enter a price limit, like budget 100."); int value = integer(amount, "Enter a price limit, like budget 100."); if (value < 0) throw std::invalid_argument("Budget must be $0 or more."); app_.setSpinBudget(value); refreshSpinChoices(); app_.setMessage("Price limit set to $" + std::to_string(value) + ". " + std::to_string(app_.spinChoices().size()) + " dishes cost $" + std::to_string(value) + " or less.", Style::Success); }
+            try { if (amount.empty() || !extraArg.empty()) throw std::invalid_argument("Enter a price limit, like budget 100."); int value = integer(amount, "Enter a price limit, like budget 100."); if (value < 0) throw std::invalid_argument("Budget must be $0 or more."); app_.setSpinBudget(value); refreshSpinChoices(); app_.setMessage("Budget set to $" + std::to_string(value) + " with delivery. " + std::to_string(app_.spinChoices().size()) + " dishes cost $" + std::to_string(value) + " or less with delivery.", Style::Success); }
             catch (const std::exception& e) { app_.setMessage(e.what(), Style::Error); }
         } else if (single && command == "all") { app_.setSpinVeg(false); app_.setSpinBudget(-1); refreshSpinChoices(); app_.setMessage("Filters cleared.", Style::Success); }
         else if (!command.empty()) {
@@ -251,14 +254,14 @@ bool Kiosk::handle(const std::string& line) {
             if (app_.page() == DeliveryApp::Page::Receipt) {
                 app_.setMessage("Your order is confirmed with a rose.", Style::Success);
             }
-        } else if (single && (command == "n" || command == "no")) {
+        } else if (command.empty() || (single && (command == "n" || command == "no"))) {
             checkout(false);
         } else if (single && command == "b") {
             app_.showPage(beforeCheckout_);
             app_.setMessage(beforeCheckout_ == DeliveryApp::Page::Spin ? "Back to spin." : "Back to menu.");
         } else {
             app_.setMessage("Enter y to add a rose ($" + std::to_string(DeliveryApp::kRosePrice) +
-                            "), n to skip, or b to go back.", Style::Warning);
+                            "), n or Enter to pay without it, or b to go back.", Style::Warning);
         }
     } else if (app_.page() == DeliveryApp::Page::HistoryDetail) {
         if (command.empty() || (single && (command == "b" || command == "history"))) {
@@ -323,7 +326,10 @@ void Kiosk::refreshSpinChoices() {
     for (const auto& restaurant : app_.data().getFilteredAndSorted()) {
         const Menu menu = menuFor(restaurant.id);
         for (const auto& item : menu.items()) {
-            if (item.soldOut || item.stock == 0 || (app_.spinBudget() >= 0 && item.price > app_.spinBudget())) continue;
+            // The budget is what the customer pays, so it includes the delivery fee.
+            if (item.soldOut || item.stock == 0 ||
+                (app_.spinBudget() >= 0 && item.price + restaurant.deliveryFee > app_.spinBudget()))
+                continue;
             bool vegetarian = false;
             for (const auto& tag : item.tags) {
                 std::string normalized = tag;
@@ -1053,6 +1059,15 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
             app_.setMessage("Back to spin. Your cart is saved.");
         } else {
             const bool hadItems = !session.cart().empty();
+            if (hadItems && !leaveConfirmed_) {
+                leaveRequested_ = true;
+                const int count = session.cart().itemCount();
+                app_.setMessage("Leaving clears your cart (" + std::to_string(count) +
+                                    (count == 1 ? " item" : " items") +
+                                    "). Type b again to leave, or pay to check out.",
+                                Style::Warning);
+                return;
+            }
             app_.discardDraft();
             session.close();
             app_.showPage(DeliveryApp::Page::Restaurants);
@@ -1234,17 +1249,30 @@ void Kiosk::recommendCombo(const std::string& line) {
                 throw std::invalid_argument(hint);
             }
         }
+        if (budget < 0 || budget > kMaxBudget)
+            throw std::invalid_argument("Enter a budget from $0 to $" + std::to_string(kMaxBudget) + ".");
         const OrderSession& session = app_.session();
-        const auto pick = recommendWithinBudget(session.menu(), budget, filter,
-                                                dealsFor(session.restaurant().id), people);
+        // The budget is what the customer pays, so the delivery fee comes out of it first.
+        const int fee = session.restaurant().deliveryFee;
         const std::string group = people > 1 ? " for " + std::to_string(people) : "";
-        if (!pick) {
-            app_.setMessage("Nothing on this menu fits " + ui::formatPrice(budget) + group + ".",
+        const std::string within = ui::formatPrice(budget) + group +
+                                   (fee > 0 ? " with " + ui::formatPrice(fee) + " delivery" : "");
+        if (budget <= fee && fee > 0) {
+            app_.setMessage("Delivery here is " + ui::formatPrice(fee) + ", so " + ui::formatPrice(budget) +
+                                " leaves nothing for food.",
                             Style::Warning);
             return;
         }
-        std::string message = "Within " + ui::formatPrice(budget) + group + ": " + pick->orderCode() +
-                              " (" + ui::formatPrice(pick->total);
+        const auto pick = recommendWithinBudget(session.menu(), budget - fee, filter,
+                                                dealsFor(session.restaurant().id), people);
+        if (!pick) {
+            app_.setMessage("Nothing on this menu fits " + within + ".", Style::Warning);
+            return;
+        }
+        std::string message = "Within " + within + ": " + pick->orderCode() + " (" +
+                              ui::formatPrice(pick->total) +
+                              (fee > 0 ? " + " + ui::formatPrice(fee) + " = " + ui::formatPrice(pick->total + fee)
+                                       : "");
         if (pick->saved() > 0)
             message += ", worth " + ui::formatPrice(pick->value) + ", you save " +
                        ui::formatPrice(pick->saved());
