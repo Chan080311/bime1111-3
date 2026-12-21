@@ -93,7 +93,10 @@ TEST_F(KioskTest, HelpListsTheOwnerCommandAndReturnsToTheOriginalScreen) {
     EXPECT_NE(help.find("A1x2 B1 #no ice    Add items"), std::string::npos);
     ASSERT_TRUE(kiosk.handle(""));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
+    ASSERT_TRUE(kiosk.handle("admin"));
+    ASSERT_TRUE(kiosk.handle("1234"));
     ASSERT_TRUE(kiosk.handle("update 101 25 49"));
+    ASSERT_TRUE(kiosk.handle("b"));
     const auto restaurant = app.data().findById(101);
     ASSERT_TRUE(restaurant);
     EXPECT_EQ(restaurant->deliveryFee, 25);

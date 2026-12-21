@@ -452,21 +452,9 @@ void Kiosk::handleRestaurantCommand(const std::string& line) {
             app_.setMessage("Sorted by " + std::string(arg == "id" ? "restaurant ID" : arg) + ".",
                             Style::Success);
         } else if (command == "update") {
-            constexpr auto hint = "Enter update ID FEE RATING, using a whole-number fee and rating.";
-            std::string feeArg, ratingArg;
-            input >> arg >> feeArg >> ratingArg;
-            end();
-            const int id = integer(arg, hint);
-            const int fee = integer(feeArg, hint);
-            const int rating = integer(ratingArg, hint);
-            if (fee < 0 || rating < 0 || rating > 50)
-                throw std::invalid_argument("Use a fee of $0 or more and a rating from 0 to 50.");
-            if (data.updateRestaurant(id, fee, rating)) {
-                table.firstPage();
-                app_.setMessage("Updated restaurant " + std::to_string(id) + ".", Style::Success);
-            } else {
-                app_.setMessage("Restaurant " + std::to_string(id) + " was not found.", Style::Error);
-            }
+            // Changing fees and ratings is a merchant action, so it needs the PIN.
+            app_.setMessage("update is a merchant command: type admin, enter the PIN, then update ID FEE RATING.",
+                            Style::Warning);
         } else if (command == "open" || isInteger(command)) {
             if (command == "open") input >> arg;
             else arg = command;
@@ -755,13 +743,37 @@ void Kiosk::handleAdminCommand(const std::string& line) {
             state.menu = Menu{};
             app_.setMessage("Select a restaurant ID (e.g. open 101) or type b to exit.");
         } else {
+            // Lock on the way out, so the next person at the kiosk needs the PIN.
+            state.unlocked = false;
             app_.showPage(DeliveryApp::Page::Restaurants);
-            app_.setMessage("Back to restaurants.");
+            app_.setMessage("Admin mode locked. Back to restaurants.");
         }
         return;
     }
 
     try {
+        if (command == "update") {
+            constexpr auto hint = "Enter update ID FEE RATING, using a whole-number fee and rating.";
+            std::string feeArg, ratingArg;
+            if (!(input >> arg1 >> feeArg >> ratingArg) || (input >> extra)) {
+                throw std::invalid_argument(hint);
+            }
+            const int id = integer(arg1, hint);
+            const int fee = integer(feeArg, hint);
+            const int rating = integer(ratingArg, hint);
+            if (fee < 0 || rating < 0 || rating > 50)
+                throw std::invalid_argument("Use a fee of $0 or more and a rating from 0 to 50.");
+            if (app_.data().updateRestaurant(id, fee, rating)) {
+                app_.table().firstPage();
+                if (state.restaurant && state.restaurant->id == id) {
+                    state.restaurant = app_.data().findById(id);
+                }
+                app_.setMessage("Updated restaurant " + std::to_string(id) + ".", Style::Success);
+            } else {
+                app_.setMessage("Restaurant " + std::to_string(id) + " was not found.", Style::Error);
+            }
+            return;
+        }
         if (command == "open" || isInteger(command)) {
             if (command == "open") input >> arg1;
             else arg1 = command;
@@ -889,7 +901,7 @@ void Kiosk::handleAdminCommand(const std::string& line) {
                             Style::Success);
         } else {
             throw std::invalid_argument(
-                "Use price, soldout, restock, setstock, additem, open, lock, or b.");
+                "Use price, soldout, restock, setstock, additem, update, open, lock, or b.");
         }
     } catch (const std::exception& e) {
         app_.setMessage(e.what(), Style::Error);

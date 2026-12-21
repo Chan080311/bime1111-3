@@ -14,7 +14,7 @@ void AdminView::render(std::ostream& out) const {
     if (!state_.unlocked) {
         ui::row(out, ui::styled("Merchant Admin Mode (Locked)", ui::Style::Warning, color_));
         ui::row(out, "Enter the 4-digit merchant PIN to edit dish prices and stock status.");
-        ui::row(out, ui::styled("Hint: Default demo PIN is 1234. Type b to cancel.",
+        ui::row(out, ui::styled("Type b to cancel.",
                                 ui::Style::Dim, color_));
         ui::rule(out, ui::Rule::Bottom);
         return;

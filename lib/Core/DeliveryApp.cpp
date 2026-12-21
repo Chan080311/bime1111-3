@@ -41,8 +41,8 @@ public:
         ui::row(out, "101A01 / reorder   View order details or load a past order into cart");
         ui::row(out, "grand total        View total spending and item breakdown");
         ui::row(out, "stats [ID] / export  View sales & peak-hour chart or export CSV");
-        ui::row(out, "admin              Merchant panel (PIN 1234): prices, stock and new dishes");
-        ui::row(out, "update ID FEE RATING   Change a delivery fee and rating (0 to 50)");
+        ui::row(out, "admin              Merchant panel (PIN required): prices, stock and new dishes");
+        ui::row(out, "update ID FEE RATING   In admin: change a delivery fee and rating (0 to 50)");
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, "help / ?  Show these commands    q  Quit (auto-saves active cart)");
         ui::rule(out, ui::Rule::Bottom);
@@ -129,8 +129,11 @@ public:
         const OrderSession& session = app_.session();
         const int subtotal = session.cart().total();
         const int deliveryFee = session.restaurant().deliveryFee;
-        const int totalWithoutRose = subtotal + deliveryFee;
-        const int totalWithRose = totalWithoutRose + DeliveryApp::kRosePrice;
+        const CouponDiscount coupon = session.currentDiscount();
+        const int discount = coupon.totalSaved();
+        // Same formula as DeliveryApp::checkout, so this is what will be charged.
+        const int totalWithoutRose = std::max(0, subtotal + deliveryFee - discount);
+        const int totalWithRose = std::max(0, subtotal + deliveryFee + DeliveryApp::kRosePrice - discount);
         Title("Checkout", color_, &session.restaurant().name).render(out);
         ui::rule(out, ui::Rule::Middle);
         for (const auto& row : orderRows(session.cart().lines(), ui::kContentWidth, color_)) {
@@ -139,6 +142,10 @@ public:
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, ui::amountRow("Subtotal", ui::formatPrice(subtotal), ui::kContentWidth, color_));
         ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(deliveryFee), ui::kContentWidth, color_));
+        if (discount > 0) {
+            ui::row(out, ui::amountRow("Coupon (" + coupon.code + ")", "-" + ui::formatPrice(discount),
+                                       ui::kContentWidth, color_));
+        }
         ui::row(out, ui::amountRow("Total without rose", ui::formatPrice(totalWithoutRose), ui::kContentWidth, color_));
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, ui::styled("Add a rose to your delivery?", ui::Style::Bold, color_));
@@ -203,7 +210,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     adminScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
         std::initializer_list<std::string_view>{
             "open ID  Select store    price A1 50  Edit price    soldout A1  Toggle stock",
-            "restock A1 10  Add stock    setstock A1 20  Set stock",
+            "restock A1 10  Add stock    setstock A1 20  Set stock    update 107 30 45  Fee & rating",
             "additem A9 50 20 \"Rice\" \"New dish\"    lock / b / q"
         }, "Admin > "));
 
