@@ -40,6 +40,7 @@ TEST(InventoryTest, CheckoutPersistsStockAndAdminCanReplenishAndAddDishes) {
     EXPECT_EQ(app.session().cart().itemCount(), 3);
     EXPECT_EQ(getMenuData(file.path()).find("A1")->stock, 3);
     kiosk.handle("pay");
+    kiosk.handle("n");  // skip the rose add-on
     EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
     EXPECT_EQ(getMenuData(file.path()).find("A1")->stock, 0);
     EXPECT_EQ(getMenuData(file.path()).find("B1")->stock, 0);
@@ -67,6 +68,7 @@ TEST(InventoryTest, CheckoutRejectsStockThatChangedAfterAdding) {
     kiosk.handle("A1x3");
     current = Menu({{"A1", "Main", "Rice", 40, false, {}, 2}});
     kiosk.handle("pay");
+    kiosk.handle("n");  // skip the rose add-on
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
     EXPECT_EQ(app.session().cart().itemCount(), 3);
     EXPECT_EQ(current.find("A1")->stock, 2);

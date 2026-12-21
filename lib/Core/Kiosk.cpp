@@ -1161,6 +1161,9 @@ void Kiosk::checkout(bool addRose) {
                      withDeals(translateMenu(id, updated, app_.language()), deals), false);
         app_.setMessage("Your order is confirmed.", Style::Success);
     } catch (const std::exception& e) {
+        // Return to the cart's page so the user can fix it instead of
+        // staying on the rose prompt.
+        app_.showPage(beforeCheckout_);
         app_.setMessage(e.what(), Style::Error);
     }
 }
