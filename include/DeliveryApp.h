@@ -48,7 +48,7 @@ public:
     DeliveryApp& operator=(const DeliveryApp&) = delete;
 
     void configureStorage(std::string orderLogPath, std::string draftCartPath,
-                          std::string salesReportPath = "data/sales_report.csv");
+                          std::string salesReportPath = "data/runtime/sales_report.csv");
     void configureCoupons(const std::string& couponsPath);
     void setCoupons(std::vector<Coupon> coupons) { coupons_ = std::move(coupons); }
     const std::vector<Coupon>& coupons() const { return coupons_; }
@@ -127,7 +127,7 @@ private:
     int pageSize_;
     std::string orderLogPath_;
     std::string draftCartPath_;
-    std::string salesReportPath_ = "data/sales_report.csv";
+    std::string salesReportPath_ = "data/runtime/sales_report.csv";
     std::optional<DraftCartSnapshot> savedDraft_;
     int skippedJournalLines_ = 0;
     std::vector<Coupon> coupons_;

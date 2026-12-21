@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -92,6 +93,30 @@ TEST(GetMenuDataTest, ReadsSoldOutFlagsAndSemicolonSeparatedTags) {
     EXPECT_EQ(soup.code, "B2");
     EXPECT_TRUE(soup.soldOut);
     EXPECT_EQ(soup.tags, (std::vector<std::string>{"veg", "light"}));
+}
+
+// The kiosk saves stock and admin edits to a separate folder, so the shipped
+// menu stays unchanged and the saved copy wins once it exists.
+TEST(GetMenuDataTest, PrefersTheSavedMenuAndNeverWritesTheShippedOne) {
+    const TemporaryCsv shippedFile;
+    shippedFile.write("code,category,name,price,soldOut,tags,stock\n"
+                      "A1,Rice,Rice,35,no,,30\n");
+    const auto shippedDir = std::filesystem::path(shippedFile.path()).parent_path();
+    std::filesystem::rename(shippedFile.path(), menuPathFor(101, shippedDir.string()));
+    const std::string savedDir = (shippedDir / "saved").string();
+
+    EXPECT_EQ(getLatestMenuData(101, savedDir, shippedDir.string()).find("A1")->stock, 30);
+    EXPECT_TRUE(getLatestMenuData(102, savedDir, shippedDir.string()).empty());
+
+    const Menu loaded = getLatestMenuData(101, savedDir, shippedDir.string());
+    auto items = loaded.items();
+    items[0].stock = 28;
+    saveMenuData(menuPathFor(101, savedDir), Menu(items));
+
+    EXPECT_EQ(getLatestMenuData(101, savedDir, shippedDir.string()).find("A1")->stock, 28);
+    EXPECT_EQ(getMenuData(menuPathFor(101, shippedDir.string())).find("A1")->stock, 30);
+    std::filesystem::remove_all(savedDir);
+    std::filesystem::rename(menuPathFor(101, shippedDir.string()), shippedFile.path());
 }
 
 TEST(GetMenuDataTest, ReportsThePhysicalLineNumberOfAnInvalidField) {

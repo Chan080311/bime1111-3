@@ -6,7 +6,7 @@
 
 ## 建置與執行
 
-在專案資料夾執行（程式會讀 `data/restaurants.csv` 和 `data/menus/`）：
+在專案資料夾執行（程式會讀 `data/restaurants.csv` 和 `data/menus/`，執行時產生的資料寫在 `data/runtime/`）：
 
 ```sh
 make            # 用 g++ 建置，產生 ./main
@@ -61,7 +61,7 @@ Windows 使用者請先在 PowerShell 或 cmd 執行 `chcp 65001`，再執行 `.
 - 轉盤頁面底下會顯示目前條件。若沒有符合條件的餐點，請調整設定後再試。
 
 庫存與商家管理：
-- 菜單價格右側的 Remaining 為尚可加入購物車的份數；加入購物車會預留數量，`u` 或 `reset cart` 會釋放，成功 `pay` 才會正式扣除並儲存至 `data/menus/<ID>.csv` 的 stock 欄。
+- 菜單價格右側的 Remaining 為尚可加入購物車的份數；加入購物車會預留數量，`u` 或 `reset cart` 會釋放，成功 `pay` 才會正式扣除並儲存至 `data/runtime/menus/<ID>.csv` 的 stock 欄（`data/menus/` 的原始菜單不會被改動）。
 - 所有現有餐點初始為 30 份，原本已售完的餐點為 0 份。讀取舊版六欄 CSV 時，未停售餐點預設 100 份。
 - 套餐庫存由各組成餐點的庫存決定，單點和套餐共同使用同一庫存。
 - 從餐廳頁輸入 `admin`、PIN（原專案預設 `1234`）、`open 101` 選擇店家。
@@ -77,7 +77,20 @@ Windows 使用者請先在 PowerShell 或 cmd 執行 `chcp 65001`，再執行 `.
 
 輸入 `help` 或 `?` 可查看完整指令。店主可用 `update 102 25 49` 更新外送費與星等（店主指令的星等用 0 至 50 的整數）。用 `q` 離開。
 
+優惠券、續單與統計：
+- `coupons` 列出可用的優惠碼（在 `data/coupons.csv`），`coupon PANDA50` 套用、`coupon clear` 取消；折扣會顯示在收據上並存進訂單紀錄。
+- 用 `q` 離開時購物車會自動存檔；下次在餐廳頁輸入 `resume` 可接著點（已售完的品項會略過）。`last` 重點上一筆訂單，`fav` 顯示最常點的餐點。
+- `stats` 或 `stats 107` 顯示銷售排行與尖峰時段圖，`export` 匯出 `data/runtime/sales_report.csv`。
+
 `data/` 內的每家餐廳都有菜單，例如 `data/menus/107.csv`（中英文）、`108.csv`、`114.csv`。
+
+## 資料檔與重設
+
+- `data/` 底下進版控的檔案（餐廳、菜單、翻譯、套餐、優惠券）是出貨資料，程式執行時**不會改動**它們。
+- 執行時產生的東西都寫在 `data/runtime/`（不進版控）：訂單紀錄 `orders.csv`、未結帳的購物車 `draft_cart.csv`、銷售報表 `sales_report.csv`，以及扣過庫存或被店家後台改過的菜單 `menus/<ID>.csv`。某家店在這裡有菜單時，就會優先讀這份。
+- `./main --reset` 會先刪掉 `data/runtime/`，回到出貨時的狀態。Demo 前建議用它開始。
+- `./main --demo-data` 會把 `data/runtime/orders.csv` 換成一組示範訂單，方便展示歷史與統計頁。
+- `./main --no-persist` 不讀寫訂單、購物車和菜單，所有變更只保留在這次執行；只有手動輸入 `export` 時仍會寫出 `data/runtime/sales_report.csv`。
 
 ## 程式結構
 
@@ -89,26 +102,22 @@ include/                    lib/Core/
   Panel/                      Panel/                   HW5：Composite 畫面元件
     Component/ Restaurant/      Component/ Restaurant/
     Menu/                       Menu/                  菜單、購物車與收據
-  Menu/                       Menu/                    新：菜單資料、讀取 CSV
-  Order/                      Order/                   新：購物車、點餐碼解析、點餐狀態
+    History/ Stats/             History/ Stats/        訂單歷史、消費統計、銷售與尖峰圖
+    Admin/ Favorites/           Admin/ Favorites/      店家後台、常點餐點
+  Menu/                       Menu/                    新：菜單資料、CSV、多語言、套餐優惠
+  Order/                      Order/                   新：購物車、點餐碼、優惠券、套餐推薦、
+                                                       廚房叫號、訂單存檔與銷售分析
   Qr/                         Qr/                      新：QR 編碼與終端機繪製
   Util/                       Util/                    新：中文字寬、CSV 工具
 tools/cli/main.cpp          程式進入點
 tools/check_rules.sh        課程規範檢查（make check）
-data/                       餐廳和菜單資料
+data/                       餐廳、菜單、翻譯、套餐與優惠券（出貨資料，不會被改動）
+data/runtime/               執行時產生的訂單、購物車、報表與庫存（不進版控）
 docs/HW5-README.md          HW5 原本的說明（輸出格式規格）
 ```
 
 ## 和 HW5 相比的改動
 
-- 延續 HW5 的 Composite 結構，以 80 欄 Unicode 框線和 ANSI 色彩呈現。畫面用終端機欄寬對齊中英文。
+- 延續 HW5 的 Composite 結構，以 96 欄 Unicode 框線和 ANSI 色彩呈現。畫面用終端機欄寬對齊中英文。
 - `RestaurantData` 加了 `findById()`，可由餐廳編號開啟菜單。
 - 標頭檔的 `#pragma once` 改成標準的 include guard，避免被當成編譯器擴充功能。
-
-## 還沒做的部分（分給組員）
-
-| 項目 | 位置 | 說明 |
-|---|---|---|
-| 訂單日誌 | `OrderSession::placeOrder()` | 寫入檔案，當機後能復原；給廚房叫號用 |
-| 店家後台 | 新頁面 | PIN、改價格、標售完、翻譯 |
-| 多語言 | 新模組 | 菜單翻譯檔，沒翻譯時用預設語言 |

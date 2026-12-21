@@ -85,6 +85,14 @@ Menu getMenuDataOrEmpty(const std::string& path) {
     return readMenu(file, path);
 }
 
+Menu getLatestMenuData(int restaurantId, const std::string& savedDirectory,
+                       const std::string& directory) {
+    const std::string savedPath = menuPathFor(restaurantId, savedDirectory);
+    std::ifstream saved(savedPath);
+    if (saved) return readMenu(saved, savedPath);
+    return getMenuDataOrEmpty(menuPathFor(restaurantId, directory));
+}
+
 void saveMenuData(const std::string& path, const Menu& menu) {
     if (path.empty()) throw std::runtime_error("Menu path is empty");
     const std::filesystem::path filePath(path);

@@ -1,6 +1,6 @@
 /**
  * @file GetMenuData.h
- * @brief Reads and saves a restaurant's menu in data/menus/<id>.csv.
+ * @brief Reads a restaurant's menu from data/menus/<id>.csv, or its saved copy, and saves menus.
  *
  * File format (UTF-8, first line is a header and is skipped):
  * @verbatim
@@ -34,6 +34,17 @@ Menu getMenuData(const std::string& path);
  * @throws std::runtime_error if the file exists but is invalid.
  */
 Menu getMenuDataOrEmpty(const std::string& path);
+
+/**
+ * @brief Reads the saved copy of a menu, if any, else the shipped menu.
+ *
+ * The kiosk saves stock changes and admin edits under @p savedDirectory, so
+ * the shipped menus in @p directory stay as they are in git.
+ * @return An empty menu if neither file exists.
+ * @throws std::runtime_error if the file it reads is invalid.
+ */
+Menu getLatestMenuData(int restaurantId, const std::string& savedDirectory,
+                       const std::string& directory = "data/menus");
 
 /**
  * @brief Atomically writes @p menu to @p path in the standard menu CSV format.
