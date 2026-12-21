@@ -50,7 +50,7 @@ jobs:
 
       - name: Plain output has no escape codes
         run: |
-          out=$(printf '107\nA1x2\npay\n\nq\n' | ./main --no-clear --no-color)
+          out=$(printf '107\nA1x2\npay\nn\n\nq\n' | ./main --no-clear --no-color --no-persist)
           if printf '%s' "$out" | grep -q "$(printf '\033')"; then
             echo "::error::--no-clear --no-color output contains ESC bytes"
             exit 1

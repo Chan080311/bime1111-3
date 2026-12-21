@@ -6,7 +6,7 @@ program=./main
 [ "$OS" = "Windows_NT" ] && program=./main.exe
 
 raw=$(printf '%s\n' "open 107" "qr" "" "a1x2 B1 #no cilantro, extra soup A9" "A3" "C2*100" "u" "pay" "n" "" \
-    "sort rating" "open 999" "help" "b" "q" | "$program" --no-clear) || exit 1
+    "sort rating" "open 999" "help" "b" "q" | "$program" --no-clear --reset) || exit 1
 plain=$(printf '%s\n' "107" "qr" "b" "q" | "$program" --no-color --no-clear) || exit 1
 esc=$(printf '\033')
 out=$(printf '%s\n' "$raw" | sed "s/$esc\\[[0-?]*[ -/]*[@-~]//g" | tr -d '\r')
