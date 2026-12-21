@@ -108,6 +108,12 @@ void HistoryDetailView::render(std::ostream& out) const {
     for (const auto& row : orderRows(record_.lines, ui::kContentWidth, color_)) ui::row(out, row);
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Delivery fee", ui::formatPrice(record_.deliveryFee), ui::kContentWidth, color_));
+    if (record_.discount > 0) {
+        const std::string label = record_.couponCode.empty()
+            ? "Coupon discount"
+            : "Coupon (" + record_.couponCode + ")";
+        ui::row(out, ui::amountRow(label, "-" + ui::formatPrice(record_.discount), ui::kContentWidth, color_));
+    }
     if (record_.roseFee > 0) {
         ui::row(out, ui::amountRow("Rose add-on", ui::formatPrice(record_.roseFee), ui::kContentWidth, color_));
     }
@@ -142,25 +148,37 @@ public:
         int totalSpent = 0;
         int deliveryFees = 0;
         int roseFees = 0;
+        int discounts = 0;
+        int beforeCoupons = 0;
         for (const auto& order : history_.newestFirst()) {
             totalSpent += order.total;
             deliveryFees += order.deliveryFee;
             roseFees += order.roseFee;
+            discounts += order.discount;
+            beforeCoupons += order.deliveryFee + order.roseFee;
             for (const auto& line : order.lines) {
                 const std::string category = line.category.empty() ? "Uncategorized" : line.category;
                 categorySpending[category] += line.subtotal();
+                beforeCoupons += line.subtotal();
             }
         }
 
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, ui::amountRow("Total spent", ui::formatPrice(totalSpent), ui::kContentWidth, color_));
+        if (discounts > 0) {
+            ui::row(out, ui::amountRow("Before coupons", ui::formatPrice(beforeCoupons), ui::kContentWidth, color_));
+            ui::row(out, ui::amountRow("Saved with coupons", "-" + ui::formatPrice(discounts),
+                                       ui::kContentWidth, color_));
+        }
         ui::rule(out, ui::Rule::Middle);
-        ui::row(out, ui::styled("Spending by category", ui::Style::Bold, color_));
+        // Shares are of the spending before coupons, so they add up to 100%.
+        ui::row(out, ui::styled(discounts > 0 ? "Spending by category (before coupons)" : "Spending by category",
+                                ui::Style::Bold, color_));
         if (history_.empty()) ui::row(out, "No completed orders yet.");
-        auto amountAndShare = [totalSpent](int amount) {
+        auto amountAndShare = [beforeCoupons](int amount) {
             std::ostringstream value;
             value << ui::formatPrice(amount) << "  (" << std::fixed << std::setprecision(1)
-                  << (totalSpent == 0 ? 0.0 : 100.0 * amount / totalSpent) << "%)";
+                  << (beforeCoupons == 0 ? 0.0 : 100.0 * amount / beforeCoupons) << "%)";
             return value.str();
         };
         for (const auto& entry : categorySpending) {

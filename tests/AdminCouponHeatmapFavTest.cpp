@@ -131,6 +131,43 @@ TEST(AdminCouponHeatmapFavTest, MerchantAdminEditsPriceAndSoldOutToCsv) {
     std::filesystem::remove_all(dir);
 }
 
+TEST(AdminCouponHeatmapFavTest, OnlyAnUnlockedMerchantCanChangeFeesAndRatings) {
+    DeliveryApp app(sampleRestaurants(), 5, false);
+    Kiosk kiosk(app, sampleMenuFor);
+
+    // A customer on the restaurant list cannot change another shop.
+    EXPECT_TRUE(kiosk.handle("update 102 0 50"));
+    EXPECT_EQ(app.data().findById(102)->deliveryFee, 50);
+    EXPECT_EQ(app.data().findById(102)->rating, 48);
+    EXPECT_NE(kiosk.message().find("admin"), std::string::npos);
+
+    // The locked screen and the help page do not give the PIN away.
+    EXPECT_TRUE(kiosk.handle("admin"));
+    std::ostringstream locked;
+    app.render(locked);
+    EXPECT_EQ(locked.str().find("1234"), std::string::npos);
+
+    EXPECT_TRUE(kiosk.handle("1234"));
+    EXPECT_TRUE(kiosk.handle("update 102 30 45"));
+    EXPECT_EQ(app.data().findById(102)->deliveryFee, 30);
+    EXPECT_EQ(app.data().findById(102)->rating, 45);
+    EXPECT_TRUE(kiosk.handle("update 102 30"));
+    EXPECT_NE(kiosk.message().find("update ID FEE RATING"), std::string::npos);
+
+    // Leaving admin locks it again, so the next person needs the PIN.
+    EXPECT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
+    EXPECT_FALSE(app.adminState().unlocked);
+    EXPECT_TRUE(kiosk.handle("admin"));
+    EXPECT_FALSE(app.adminState().unlocked);
+    EXPECT_TRUE(kiosk.handle("b"));
+
+    EXPECT_TRUE(kiosk.handle("help"));
+    std::ostringstream help;
+    app.render(help);
+    EXPECT_EQ(help.str().find("1234"), std::string::npos);
+}
+
 TEST(AdminCouponHeatmapFavTest, CouponAppliesAtCheckoutAndPersistsToOrdersCsv) {
     const auto dir = makeTempDir("coupon");
     const std::string ordersPath = (dir / "orders.csv").string();
@@ -158,8 +195,23 @@ TEST(AdminCouponHeatmapFavTest, CouponAppliesAtCheckoutAndPersistsToOrdersCsv) {
     ASSERT_TRUE(app.session().coupon().has_value());
     EXPECT_EQ(app.session().currentDiscount().totalSaved(), 50);
 
-    // Checkout: $270 + $40 delivery - $50 discount = $260.
+    // Checkout: $270 + $40 delivery - $50 discount = $260. The confirmation
+    // page must show the same total that will be charged.
     EXPECT_TRUE(kiosk.handle("pay"));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::Checkout);
+    std::ostringstream checkoutOut;
+    app.render(checkoutOut);
+    assertFrameWidth80(checkoutOut.str());
+    EXPECT_NE(checkoutOut.str().find("Coupon (PANDA50)"), std::string::npos);
+    EXPECT_NE(checkoutOut.str().find("-$50"), std::string::npos);
+    const std::string checkoutText = checkoutOut.str();
+    const auto rowOf = [&checkoutText](const std::string& label) {
+        const auto start = checkoutText.find(label);
+        return start == std::string::npos ? std::string()
+                                          : checkoutText.substr(start, checkoutText.find('\n', start) - start);
+    };
+    EXPECT_NE(rowOf("Total without rose").find("$260"), std::string::npos);
+    EXPECT_NE(rowOf("Total with rose").find("$310"), std::string::npos);
     EXPECT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
 
@@ -169,6 +221,28 @@ TEST(AdminCouponHeatmapFavTest, CouponAppliesAtCheckoutAndPersistsToOrdersCsv) {
     EXPECT_NE(receiptOut.str().find("PANDA50"), std::string::npos);
     EXPECT_NE(receiptOut.str().find("-$50"), std::string::npos);
     EXPECT_NE(receiptOut.str().find("$260"), std::string::npos);
+
+    // The order details and the spending summary include the discount too.
+    EXPECT_TRUE(kiosk.handle(""));
+    EXPECT_TRUE(kiosk.handle("history"));
+    EXPECT_TRUE(kiosk.handle(app.history().newest().code));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::HistoryDetail);
+    std::ostringstream detailOut;
+    app.render(detailOut);
+    EXPECT_NE(detailOut.str().find("Coupon (PANDA50)"), std::string::npos);
+    EXPECT_NE(detailOut.str().find("-$50"), std::string::npos);
+
+    EXPECT_TRUE(kiosk.handle(""));
+    EXPECT_TRUE(kiosk.handle("grand total"));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::GrandTotal);
+    std::ostringstream summaryOut;
+    app.render(summaryOut);
+    assertFrameWidth80(summaryOut.str());
+    EXPECT_NE(summaryOut.str().find("Before coupons"), std::string::npos);
+    EXPECT_NE(summaryOut.str().find("$310"), std::string::npos);
+    EXPECT_NE(summaryOut.str().find("Saved with coupons"), std::string::npos);
+    // $270 of dishes and $40 delivery are shares of the $310 before coupons.
+    EXPECT_NE(summaryOut.str().find("$40  (12.9%)"), std::string::npos);
 
     // Reload from CSV and verify coupon & discount persisted.
     const OrderLoadResult loaded = storage::loadOrders(ordersPath);
