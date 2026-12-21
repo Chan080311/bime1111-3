@@ -72,6 +72,9 @@ private:
     DeliveryApp::Page beforeHistory_ = DeliveryApp::Page::Restaurants;
     DeliveryApp::Page beforeCheckout_ = DeliveryApp::Page::Menu;
     bool menuOpenedFromSpin_ = false;
+    // Set by a b that would clear a non-empty cart; a second b right after confirms.
+    bool leaveRequested_ = false;
+    bool leaveConfirmed_ = false;
 };
 
 #endif

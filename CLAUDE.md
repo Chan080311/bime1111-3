@@ -57,7 +57,9 @@ Menus are loaded through an injected `Kiosk::MenuLoader` and saved through an op
 - **96 columns:** every rendered line must fit `ui::kWidth` (96, in `Panel/Component/Terminal.h`; it was 80 until the inventory column was added). Measure with `text::displayWidth` (CJK counts as 2), never `size()`. `ScreenTest` enforces this in both color modes.
 - **Clearing and color:** with `--no-clear --no-color` the output must contain no ESC bytes at all (tested). Only emit `\x1B[2J\x1B[H` when `clearScreen` is true, and in `Kiosk::animateSpin` too.
 - **Case:** command words are lowercased in `Kiosk::handle`. Order lines are passed through raw, because notes after `#` keep their case. Item codes (`a1` → `A1`) and order IDs (`101a01`) are case-insensitive.
-- **Order code grammar** (`Order/OrderCode`): `A1x2 B1 #note C2*3` means letter+digits, an optional `x`/`*` quantity of 1–99, and a `#` note that belongs to the previous item.
+- **Order code grammar** (`Order/OrderCode`): `A1x2 B1 #note C2*3` means letter+digits, an optional `x`/`*` quantity of 1–99, and a `#` note that belongs to the previous item. A separate lower-case `x2` or `*2` right after an item sets its quantity (upper-case `X2` stays a code). Words after an item without `#` are reported once, with a hint to add `#`.
+- **Budgets include delivery:** `combo` subtracts the restaurant's delivery fee from the budget first, the spinner's `budget` compares price + delivery fee, and the cart shows `Total + $FEE delivery` (after coupons, before the rose).
+- **Leaving a menu with a non-empty cart** takes `b` twice in a row (`Kiosk::leaveRequested_`); any other command in between cancels it. On the rose prompt, Enter means no rose.
 - **Ratings** are stored as integer tenths (0–50). User input `rating 4.5` becomes 45; the owner command `update ID FEE RATING` takes 0–50 directly.
 - **Totals:** checkout totals, receipts and history include the restaurant's delivery fee. Cart lines keep their menu category, which the history page's `grand total` spending summary groups by.
 - **Default page size** is 5 (`show 1`–`show 8`), applied to the restaurant, menu and history lists.

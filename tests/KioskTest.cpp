@@ -151,17 +151,23 @@ TEST_F(KioskTest, ResetsTheCartWithoutLeavingTheSpinner) {
 
 TEST_F(KioskTest, ComboRecommendsASetWithoutTouchingTheCart) {
     ASSERT_TRUE(kiosk.handle("101"));
-    ASSERT_TRUE(kiosk.handle("combo 60"));
-    EXPECT_EQ(kiosk.message(), "Within $60: A1 B1 ($60). Type those codes to add them.");
+    // The budget is what the customer pays, so restaurant 101's $20 delivery
+    // fee comes out of it first.
+    ASSERT_TRUE(kiosk.handle("combo 80"));
+    EXPECT_EQ(kiosk.message(),
+              "Within $80 with $20 delivery: A1 B1 ($60 + $20 = $80). Type those codes to add them.");
     EXPECT_TRUE(app.session().cart().empty());
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
 
-    ASSERT_TRUE(kiosk.handle("COMBO 40"));
-    EXPECT_EQ(kiosk.message(), "Within $40: A1 ($35). Type those codes to add them.");
+    ASSERT_TRUE(kiosk.handle("COMBO 60"));
+    EXPECT_EQ(kiosk.message(),
+              "Within $60 with $20 delivery: A1 ($35 + $20 = $55). Type those codes to add them.");
+    ASSERT_TRUE(kiosk.handle("combo 40"));
+    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $40 with $20 delivery.");
     ASSERT_TRUE(kiosk.handle("combo 20"));
-    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $20.");
-    ASSERT_TRUE(kiosk.handle("combo 60 VEG"));  // No dish in the fake menu is tagged veg.
-    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $60.");
+    EXPECT_EQ(kiosk.message(), "Delivery here is $20, so $20 leaves nothing for food.");
+    ASSERT_TRUE(kiosk.handle("combo 80 VEG"));  // No dish in the fake menu is tagged veg.
+    EXPECT_EQ(kiosk.message(), "Nothing on this menu fits $80 with $20 delivery.");
 
     const std::string hint =
         "Enter combo AMOUNT, optionally with for PEOPLE, veg or mild, like combo 300 for 2 veg.";
@@ -186,10 +192,10 @@ TEST(KioskComboTest, RecommendsDealsForAGroupAndTheyCanBeOrdered) {
                 [](int) { return std::vector<Deal>{{"S1", "Lunch set", {"A1", "B1"}, 50}}; }};
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_NE(app.session().menu().find("S1"), nullptr);
-    ASSERT_TRUE(kiosk.handle("combo 100 for 2"));
+    ASSERT_TRUE(kiosk.handle("combo 120 for 2"));
     EXPECT_EQ(kiosk.message(),
-              "Within $100 for 2: S1x2 ($100, worth $120, you save $20). Person 1: S1. Person 2: S1. "
-              "Type those codes to add them.");
+              "Within $120 for 2 with $20 delivery: S1x2 ($100 + $20 = $120, worth $120, you save $20). "
+              "Person 1: S1. Person 2: S1. Type those codes to add them.");
     ASSERT_TRUE(kiosk.handle("combo 100 for 9"));
     EXPECT_EQ(kiosk.message(), "Choose 1 to 6 people.");
     ASSERT_TRUE(kiosk.handle("S1x2"));
@@ -267,11 +273,66 @@ TEST_F(KioskTest, ReportsUnavailableItemsAndClearsCartWhenGoingBack) {
     EXPECT_EQ(cart.itemCount(), 1);
     EXPECT_EQ(cart.total(), 35);
 
+    // b with items in the cart asks first; anything else in between cancels.
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(kiosk.message(), "Leaving clears your cart (1 item). Type b again to leave, or pay to check out.");
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+    EXPECT_EQ(cart.itemCount(), 1);
+    ASSERT_TRUE(kiosk.handle("n"));
+    ASSERT_TRUE(kiosk.handle("b"));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);
+    EXPECT_EQ(cart.itemCount(), 1);
+
     ASSERT_TRUE(kiosk.handle("b"));
     EXPECT_EQ(kiosk.message(), "Cart cleared. Back to restaurants.");
     EXPECT_EQ(app.page(), DeliveryApp::Page::Restaurants);
     EXPECT_TRUE(cart.empty());
     EXPECT_FALSE(app.session().isOpen());
+}
+
+TEST_F(KioskTest, CartShowsTheTotalWithDeliveryAndEnterSkipsTheRose) {
+    ASSERT_TRUE(kiosk.handle("open 101"));
+    ASSERT_TRUE(kiosk.handle("A1"));
+    const auto menu = render(app);
+    // $35 rice + restaurant 101's $20 delivery fee.
+    const auto row = menu.find("Total + $20 delivery");
+    ASSERT_NE(row, std::string::npos);
+    EXPECT_NE(menu.substr(row, menu.find('\n', row) - row).find("$55"), std::string::npos);
+
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::Checkout);
+    ASSERT_TRUE(kiosk.handle(""));
+    EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
+    EXPECT_EQ(app.history().newest().roseFee, 0);
+    EXPECT_EQ(app.history().newest().total, 55);
+}
+
+TEST_F(KioskTest, SpinBudgetIncludesEachRestaurantsDeliveryFee) {
+    ASSERT_TRUE(kiosk.handle("spin"));
+    ASSERT_EQ(app.page(), DeliveryApp::Page::Spin);
+    // Restaurant 101 charges $20 delivery: B1 ($25) fits $50, A1 ($35) does not.
+    ASSERT_TRUE(kiosk.handle("budget 50"));
+    ASSERT_EQ(app.spinChoices().size(), 1u);
+    EXPECT_EQ(app.spinChoices()[0].item.code, "B1");
+    ASSERT_TRUE(kiosk.handle("budget 44"));
+    EXPECT_TRUE(app.spinChoices().empty());
+}
+
+TEST_F(KioskTest, ReadsASeparateQuantityAndExplainsANoteWithoutHash) {
+    ASSERT_TRUE(kiosk.handle("open 101"));
+    ASSERT_TRUE(kiosk.handle("A1 x2 B1 *3"));
+    const auto& cart = app.session().cart();
+    ASSERT_EQ(cart.lines().size(), 2u);
+    EXPECT_EQ(cart.lines()[0].quantity, 2);
+    EXPECT_EQ(cart.lines()[1].quantity, 3);
+
+    ASSERT_TRUE(kiosk.handle("u"));
+    ASSERT_TRUE(kiosk.handle("u"));
+    ASSERT_TRUE(kiosk.handle("A1 no ice please"));
+    EXPECT_EQ(cart.itemCount(), 1);
+    EXPECT_EQ(kiosk.message(),
+              "Added 1 \xC3\x97 Rice. Not an item code. For a note, type # first, like A1 #no ice please. "
+              "You typed: 'no ice please'.");
 }
 
 TEST_F(KioskTest, KeepsTheRestaurantPageWhenTheIdIsMissing) {
@@ -513,7 +574,7 @@ TEST_F(KioskTest, CheckoutPromptsForRoseAddonAndUpdatesReceiptHistoryAndGrandTot
 
     ASSERT_TRUE(kiosk.handle("maybe"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Checkout);
-    EXPECT_EQ(kiosk.message(), "Enter y to add a rose ($50), n to skip, or b to go back.");
+    EXPECT_EQ(kiosk.message(), "Enter y to add a rose ($50), n or Enter to pay without it, or b to go back.");
 
     ASSERT_TRUE(kiosk.handle("b"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);

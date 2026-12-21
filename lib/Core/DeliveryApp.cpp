@@ -32,7 +32,7 @@ public:
         ui::row(out, "again              Add your last order from this restaurant again");
         ui::row(out, "coupon CODE / coupons  Apply a discount code (or coupon clear)");
         ui::row(out, "u / reset cart / pay  Undo / clear cart / check out (saved to CSV)");
-        ui::row(out, "y / n / b          Add rose (+$50) / skip / back at checkout");
+        ui::row(out, "y / n / b          Add rose (+$50) / skip (or Enter) / back at checkout");
         ui::row(out, "qr / b / n / p     Phone menu / back / next or prev menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
@@ -92,7 +92,7 @@ public:
                 }
             }
         }
-        CartView(app_.session().cart(), color_).render(cart);
+        CartView(app_.session(), color_).render(cart);
         std::string gridLine, cartLine;
         for (;;) {
             const bool hasGrid = static_cast<bool>(std::getline(grid, gridLine));
@@ -105,10 +105,11 @@ public:
             const auto& hit = choices[static_cast<std::size_t>(app_.spinResult())];
             const std::string selected = "Selected: " + std::to_string(hit.restaurant.id) + " " +
                 hit.restaurant.name + " / " + hit.item.name + "  " + hit.item.code + " " +
-                ui::formatPrice(hit.item.price);
+                ui::formatPrice(hit.item.price) + " + " + ui::formatPrice(hit.restaurant.deliveryFee) +
+                " delivery";
             ui::row(out, ui::clip(selected, ui::kContentWidth));
         }
-        const std::string budget = app_.spinBudget() < 0 ? "any price" : "up to $" + std::to_string(app_.spinBudget());
+        const std::string budget = app_.spinBudget() < 0 ? "any price" : "up to $" + std::to_string(app_.spinBudget()) + " with delivery";
         ui::row(out, "Settings: " + budget + (app_.spinVeg() ? ", vegetarian" : ", all dishes"));
         ui::rule(out, ui::Rule::Bottom);
         CommandBar(Feedback{app_.message(), ui::Style::Plain}, color_,
@@ -173,7 +174,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
 
     checkoutScreen_.addComponent(std::make_unique<CheckoutView>(*this, color_));
     checkoutScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
-        std::initializer_list<std::string_view>{"y  Add rose (+$50) and pay    n  Pay without rose    b  Back"},
+        std::initializer_list<std::string_view>{"y  Add rose (+$50) and pay    n / Enter  Pay without rose    b  Back"},
         "Checkout > "));
 
     receiptScreen_.addComponent(std::make_unique<Title>("Receipt", color_, &receipt_.restaurant));

@@ -318,7 +318,9 @@ TEST(AdminCouponHeatmapFavTest, LastAndFavoritesQuickReorder) {
     ASSERT_EQ(app.session().cart().lines().size(), 1u);
     EXPECT_EQ(app.session().cart().lines()[0].code, "A1");
 
-    // Go back and test `last` command (reorders latest order #10 at restaurant 107).
+    // Go back (b twice: the cart is not empty) and test `last` (reorders
+    // latest order #10 at restaurant 107).
+    EXPECT_TRUE(kiosk.handle("b"));
     EXPECT_TRUE(kiosk.handle("b"));
     EXPECT_TRUE(kiosk.handle("last"));
     EXPECT_EQ(app.page(), DeliveryApp::Page::Menu);

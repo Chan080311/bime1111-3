@@ -72,6 +72,17 @@ void addNote(OrderParseResult& result, const std::string& token, const std::stri
     }
 }
 
+// Reads a quantity typed apart from its item, as in "A1 x2" or "A1 *2". An
+// upper-case "X2" stays an item code, since codes are letters and digits.
+bool parseSeparateQuantity(const std::string& token, int& quantity) {
+    if (token.size() < 2 || token.size() > 3 || (token[0] != 'x' && token[0] != '*')) return false;
+    for (std::size_t i = 1; i < token.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(token[i]))) return false;
+    }
+    quantity = std::stoi(token.substr(1));
+    return quantity >= 1;
+}
+
 }  // namespace
 
 OrderParseResult parseOrderCode(std::string_view line) {
@@ -98,12 +109,44 @@ OrderParseResult parseOrderCode(std::string_view line) {
             addNote(result, token, note);
             continue;
         }
+        // "A1 x2": the quantity of the item typed just before, if it has none.
+        // Checked before item codes because "x2" also reads as code X2; no
+        // menu uses X codes, and an upper-case "X2" is still read as a code.
+        int quantity = 0;
+        if (i > 0 && parseSeparateQuantity(token, quantity)) {
+            OrderRequest previous;
+            std::string previousError;
+            if (parseItem(tokens[i - 1].text, previous, previousError) == ItemParse::Ok &&
+                previous.quantity == 1 && !result.requests.empty()) {
+                result.requests.back().quantity = quantity;
+                continue;
+            }
+        }
         OrderRequest request;
         std::string error;
         switch (parseItem(token, request, error)) {
             case ItemParse::Ok: result.requests.push_back(request); break;
             case ItemParse::Bad: result.errors.push_back({token, error}); break;
-            case ItemParse::NotItem: result.errors.push_back({token, "Not an item code"}); break;
+            case ItemParse::NotItem: {
+                // "A2 no scallions": words after an item are probably a note
+                // without its #. Report them once, with the fix.
+                if (!result.requests.empty()) {
+                    std::string words = token;
+                    while (i + 1 < tokens.size() && tokens[i + 1].text.front() != '#') {
+                        OrderRequest next;
+                        std::string nextError;
+                        if (parseItem(tokens[i + 1].text, next, nextError) != ItemParse::NotItem) break;
+                        words += " " + tokens[i + 1].text;
+                        ++i;
+                    }
+                    result.errors.push_back({words, "Not an item code. For a note, type # first, like " +
+                                                        result.requests.back().code + " #" + words +
+                                                        ". You typed"});
+                } else {
+                    result.errors.push_back({token, "Not an item code"});
+                }
+                break;
+            }
         }
     }
     return result;
