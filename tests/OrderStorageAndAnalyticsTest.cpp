@@ -94,6 +94,7 @@ TEST(OrderStorageTest, PersistsHistoryAcrossRestartsAndContinuesOrderCodes) {
         ASSERT_TRUE(kiosk.handle("open 107"));
         ASSERT_TRUE(kiosk.handle("A1x2 B1 #no cilantro, extra sauce"));
         ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
         ASSERT_EQ(app.history().size(), 1u);
         EXPECT_EQ(app.history().newest().code, "107A01");
     }
@@ -110,6 +111,7 @@ TEST(OrderStorageTest, PersistsHistoryAcrossRestartsAndContinuesOrderCodes) {
         ASSERT_TRUE(kiosk.handle("open 107"));
         ASSERT_TRUE(kiosk.handle("A2 #less salt"));
         ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
         ASSERT_EQ(app.history().size(), 2u);
         EXPECT_EQ(app.history().newest().code, "107A02");
     }
@@ -169,6 +171,7 @@ TEST(OrderStorageTest, ResumesUnfinishedDraftAfterQuitAndSkipsSoldOutItems) {
         EXPECT_NE(kiosk.message().find("skipped"), std::string::npos);
 
         ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
         EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
         EXPECT_FALSE(std::filesystem::exists(draftCsv));
     }
@@ -187,6 +190,7 @@ TEST(OrderStorageTest, ReordersPastOrderByCodeFromPersistedHistory) {
         ASSERT_TRUE(kiosk.handle("open 107"));
         ASSERT_TRUE(kiosk.handle("A1x2 #extra sauce"));
         ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     }
 
     {
@@ -203,6 +207,7 @@ TEST(OrderStorageTest, ReordersPastOrderByCodeFromPersistedHistory) {
 
         ASSERT_TRUE(kiosk.handle("B1"));
         ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
         EXPECT_EQ(app.history().size(), 2u);
         EXPECT_EQ(app.history().newest().code, "107A02");
     }
@@ -228,10 +233,12 @@ TEST(SalesAnalyticsTest, ComputesRankingsFiltersAndExportsCsvReport) {
     ASSERT_TRUE(kiosk.handle("open 107"));
     ASSERT_TRUE(kiosk.handle("A1x3 B1 #no cilantro"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     ASSERT_TRUE(kiosk.handle(""));
     ASSERT_TRUE(kiosk.handle("open 108"));
     ASSERT_TRUE(kiosk.handle("N1x2 #extra spicy"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     ASSERT_TRUE(kiosk.handle(""));
 
     const SalesSummary all = analytics::analyzeSales(app.history().all());

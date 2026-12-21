@@ -27,7 +27,7 @@ struct OrderRecord {
     std::string couponCode{};         ///< Applied coupon code, if any.
     int discount = 0;               ///< Total discount applied in dollars.
     int roseFee = 0;
-    std::string note;
+    std::string note{};               ///< Optional order-level note.
 
     /// @return Total number of portions across all lines in this order.
     int itemCount() const;

@@ -160,6 +160,7 @@ TEST(AdminCouponHeatmapFavTest, CouponAppliesAtCheckoutAndPersistsToOrdersCsv) {
 
     // Checkout: $270 + $40 delivery - $50 discount = $260.
     EXPECT_TRUE(kiosk.handle("pay"));
+    EXPECT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     EXPECT_EQ(app.page(), DeliveryApp::Page::Receipt);
 
     std::ostringstream receiptOut;

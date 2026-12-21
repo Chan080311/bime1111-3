@@ -67,6 +67,7 @@ TEST(KitchenReceiptTest, ReceiptShowsPickUpNumberAndWait) {
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_TRUE(kiosk.handle("A1x2"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     std::ostringstream first;
     app.render(first);
     EXPECT_NE(first.str().find("Pick-up number 101A01: ready in about 9 min (0 orders ahead)"),
@@ -76,6 +77,7 @@ TEST(KitchenReceiptTest, ReceiptShowsPickUpNumberAndWait) {
     ASSERT_TRUE(kiosk.handle("101"));
     ASSERT_TRUE(kiosk.handle("A1"));
     ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
     std::ostringstream second;
     app.render(second);
     EXPECT_NE(second.str().find("Pick-up number 101A02: ready in about 16 min (1 order ahead)"),
