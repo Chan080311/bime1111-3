@@ -90,7 +90,7 @@ Windows 使用者請先在 PowerShell 或 cmd 執行 `chcp 65001`，再執行 `.
 - 執行時產生的東西都寫在 `data/runtime/`（不進版控）：訂單紀錄 `orders.csv`、未結帳的購物車 `draft_cart.csv`、銷售報表 `sales_report.csv`，以及扣過庫存或被店家後台改過的菜單 `menus/<ID>.csv`。某家店在這裡有菜單時，就會優先讀這份。
 - `./main --reset` 會先刪掉 `data/runtime/`，回到出貨時的狀態。Demo 前建議用它開始。
 - `./main --demo-data` 會把 `data/runtime/orders.csv` 換成一組示範訂單，方便展示歷史與統計頁。
-- `./main --no-persist` 完全不讀寫 `data/runtime/`，所有變更只保留在這次執行。
+- `./main --no-persist` 不讀寫訂單、購物車和菜單，所有變更只保留在這次執行；只有手動輸入 `export` 時仍會寫出 `data/runtime/sales_report.csv`。
 
 ## 程式結構
 
