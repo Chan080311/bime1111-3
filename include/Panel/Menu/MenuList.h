@@ -58,6 +58,13 @@ struct Receipt {
     int discount = 0;
     int roseFee = 0;
     std::string note;
+    bool blindBox = false;      ///< A blind box was opened for this order.
+    std::string figureName;     ///< Empty for an empty box.
+    std::string figureRarity;   ///< Like Rare.
+    int figureChance = 0;       ///< Percent chance of what came out (the empty box too).
+    bool figureNew = false;     ///< First time the customer got this figure.
+    std::string figureMessage;  ///< The lines for this draw.
+    int dealSavings = 0;        ///< What the set meals saved against ordering their dishes alone.
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.
