@@ -14,3 +14,4 @@ data/runtime/
 data/orders.csv
 data/draft_cart.csv
 data/sales_report.csv
+data/figures/collection.csv

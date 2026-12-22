@@ -148,6 +148,10 @@ bool Kiosk::handle(const std::string& line) {
             app_.session().close();
             app_.showPage(DeliveryApp::Page::Restaurants);
             app_.setMessage("Ready for a new order.");
+        } else if (single && command == "figures") {
+            app_.session().close();
+            app_.showPage(DeliveryApp::Page::Figures);
+            app_.setMessage("Press Enter or type b to return to restaurants.");
         } else {
             app_.setMessage("Press Enter to return to restaurants.", Style::Warning);
         }
@@ -181,7 +185,8 @@ bool Kiosk::handle(const std::string& line) {
                app_.page() != DeliveryApp::Page::HistoryDetail &&
                app_.page() != DeliveryApp::Page::Stats &&
                app_.page() != DeliveryApp::Page::Admin &&
-               app_.page() != DeliveryApp::Page::Favorites) {
+               app_.page() != DeliveryApp::Page::Favorites &&
+               app_.page() != DeliveryApp::Page::Figures) {
         switchLanguage(line);
     } else if (app_.page() == DeliveryApp::Page::Spin) {
         if (single && command == "b") { app_.showPage(DeliveryApp::Page::Restaurants); app_.setMessage("Back to restaurants."); }
@@ -279,6 +284,13 @@ bool Kiosk::handle(const std::string& line) {
         handleAdminCommand(line);
     } else if (app_.page() == DeliveryApp::Page::Favorites) {
         handleFavoritesCommand(lowercase(line));
+    } else if (app_.page() == DeliveryApp::Page::Figures) {
+        if (command.empty() || (single && command == "b")) {
+            app_.showPage(DeliveryApp::Page::Restaurants);
+            app_.setMessage("");
+        } else {
+            app_.setMessage("Press Enter or type b to return to restaurants.", Style::Warning);
+        }
     } else if (single && command == "history") {
         if (app_.page() == DeliveryApp::Page::Restaurants || app_.page() == DeliveryApp::Page::Menu)
             beforeHistory_ = app_.page();
@@ -404,6 +416,10 @@ void Kiosk::handleRestaurantCommand(const std::string& line) {
         } else if (command == "fav" || command == "favorites") {
             end();
             openFavorites();
+        } else if (command == "figures") {
+            end();
+            app_.showPage(DeliveryApp::Page::Figures);
+            app_.setMessage("Press Enter or type b to return to restaurants.");
         } else if (command == "admin") {
             end();
             openAdmin();

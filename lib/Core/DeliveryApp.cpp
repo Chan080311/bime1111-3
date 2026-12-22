@@ -26,6 +26,7 @@ public:
         ui::row(out, "sort id|fee|rating / clear  Change sort order / clear filters");
         ui::row(out, "history / stats    View past orders / sales & peak-hour chart");
         ui::row(out, "resume / last / fav  Continue draft / reorder last / top favorites");
+        ui::row(out, "figures            Panda figure collection and blind-box chances");
         ui::rule(out, ui::Rule::Middle);
         heading(out, "Order from a menu");
         ui::row(out, "A1x2 B1 #no ice    Add items (x2 or *2 for quantity, # for a note)");
@@ -224,6 +225,18 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
             "1..5  Quick-order favorite dish    last  Reorder latest order",
             "history  Order log    b / Enter  Back    q  Quit"
         }, "Favorites > "));
+
+    figuresScreen_.addComponent(std::make_unique<Title>("Panda figure blind boxes", color_));
+    figuresScreen_.addComponent(std::make_unique<FiguresView>(figures_, color_));
+    figuresScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{"b / Enter  Back    q  Quit"}, "Figures > "));
+}
+
+void DeliveryApp::configureFigures(const std::string& seriesPath, const std::string& linesPath,
+                                   std::string collectionPath) {
+    figures_ = FigureCollection(loadFigureSeries(seriesPath, linesPath));
+    figuresPath_ = std::move(collectionPath);
+    if (!figuresPath_.empty()) figures_.load(figuresPath_);
 }
 
 void DeliveryApp::configureStorage(std::string orderLogPath, std::string draftCartPath,
@@ -330,7 +343,22 @@ void DeliveryApp::checkout(bool addRose) {
     discardDraft();
     const KitchenTicket ticket = kitchen_.enqueue(lines);
     receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
-                       ticket.ordersAhead, ticket.waitMinutes, couponCode, discount, roseFee, note};
+                       ticket.ordersAhead, ticket.waitMinutes, couponCode, discount, roseFee, note,
+                       false, "", "", 0, false, ""};
+    if (figures_.active()) {
+        const FigureDraw draw = figures_.draw();
+        if (!figuresPath_.empty()) figures_.save(figuresPath_);
+        receipt_.blindBox = true;
+        receipt_.figureMessage = draw.message;
+        if (draw.figure) {
+            receipt_.figureName = draw.figure->name;
+            receipt_.figureRarity = rarityName(draw.figure->rarity);
+            receipt_.figureChance = draw.figure->chance;
+            receipt_.figureNew = draw.isNew;
+        } else {
+            receipt_.figureChance = figures_.series().missChance();
+        }
+    }
     showPage(Page::Receipt);
 }
 
@@ -382,5 +410,6 @@ void DeliveryApp::render(std::ostream& out) const {
         case Page::Stats: statsScreen_.render(out); break;
         case Page::Admin: adminScreen_.render(out); break;
         case Page::Favorites: favoritesScreen_.render(out); break;
+        case Page::Figures: figuresScreen_.render(out); break;
     }
 }

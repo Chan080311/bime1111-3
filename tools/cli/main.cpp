@@ -64,6 +64,8 @@ int main(int argc, char* argv[]) {
         DeliveryApp app(getRestaurantData(), 5, color);
         app.setLanguage(initialLang);
         app.configureCoupons("data/coupons.csv");
+        app.configureFigures("data/figures/series.csv", "data/figures/lines.csv",
+                             persist ? "data/figures/collection.csv" : "");
         if (persist || seedDemo) {
             app.configureStorage(ordersCsv, kRuntimeDir + "/draft_cart.csv",
                                  kRuntimeDir + "/sales_report.csv");

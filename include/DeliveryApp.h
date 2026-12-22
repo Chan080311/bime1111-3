@@ -7,7 +7,9 @@
 #include "Order/OrderHistory.h"
 #include "Order/OrderStorage.h"
 #include "Panel/Admin/AdminPanel.h"
+#include "Order/Figures.h"
 #include "Panel/Favorites/FavoritesPanel.h"
+#include "Panel/Figures/FiguresPanel.h"
 #include "Panel/History/HistoryPanel.h"
 #include "Panel/Menu/MenuPanel.h"
 #include "Panel/Restaurant/RestaurantPanel.h"
@@ -40,7 +42,8 @@ public:
         Spin,
         Stats,
         Admin,
-        Favorites
+        Favorites,
+        Figures
     };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
@@ -50,6 +53,11 @@ public:
     void configureStorage(std::string orderLogPath, std::string draftCartPath,
                           std::string salesReportPath = "data/runtime/sales_report.csv");
     void configureCoupons(const std::string& couponsPath);
+    /// @brief Loads the figure series; a non-empty @p collectionPath also loads and saves the collection there.
+    void configureFigures(const std::string& seriesPath, const std::string& linesPath,
+                          std::string collectionPath = "");
+    void setFigures(FigureCollection figures) { figures_ = std::move(figures); }
+    const FigureCollection& figures() const { return figures_; }
     void setCoupons(std::vector<Coupon> coupons) { coupons_ = std::move(coupons); }
     const std::vector<Coupon>& coupons() const { return coupons_; }
 
@@ -145,6 +153,9 @@ private:
     Panel statsScreen_;
     Panel adminScreen_;
     Panel favoritesScreen_;
+    Panel figuresScreen_;
+    FigureCollection figures_;
+    std::string figuresPath_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;

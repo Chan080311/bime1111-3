@@ -206,5 +206,16 @@ void ReceiptView::render(std::ostream& out) const {
             ui::row(out, ui::styled(line, ui::Style::Dim, color_));
         }
     }
+    if (receipt_.blindBox) {
+        ui::rule(out, ui::Rule::Middle);
+        const std::string chance = std::to_string(receipt_.figureChance) + "%";
+        const std::string result = receipt_.figureName.empty()
+            ? "Blind box: empty this time (" + chance + ")"
+            : "Blind box: " + receipt_.figureName + "  (" + receipt_.figureRarity + ", " + chance + ")" +
+                  (receipt_.figureNew ? "  NEW!" : "");
+        ui::row(out, ui::styled(result, ui::Style::Bold, color_));
+        for (const auto& line : ui::wrap(receipt_.figureMessage, ui::kContentWidth)) ui::row(out, line);
+        ui::row(out, ui::styled("Type figures to see your collection and every chance.", ui::Style::Dim, color_));
+    }
     ui::rule(out, ui::Rule::Bottom);
 }
