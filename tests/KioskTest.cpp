@@ -182,6 +182,24 @@ TEST_F(KioskTest, ComboRecommendsASetWithoutTouchingTheCart) {
     EXPECT_TRUE(app.session().cart().empty());
 }
 
+TEST(KioskComboTest, ReceiptShowsWhatTheSetMealsSaved) {
+    DeliveryApp app{{{101, "A", 20, 42}}, 5};
+    Kiosk kiosk{app,
+                [](int) {
+                    return Menu({{"A1", "Rice", "Rice", 35, false, {}},
+                                 {"B1", "Soup", "Soup", 25, false, {}}});
+                },
+                [](int) { return std::vector<Deal>{{"S1", "Lunch set", {"A1", "B1"}, 50}}; }};
+    ASSERT_TRUE(kiosk.handle("101"));
+    ASSERT_TRUE(kiosk.handle("S1x2 A1"));
+    ASSERT_TRUE(kiosk.handle("pay"));
+    ASSERT_TRUE(kiosk.handle("n"));  // No rose.
+    std::ostringstream receipt;
+    app.render(receipt);
+    // Each S1 is $60 of dishes for $50; the A1 alone saves nothing.
+    EXPECT_NE(receipt.str().find("Set meals saved you $20"), std::string::npos);
+}
+
 TEST(KioskComboTest, RecommendsDealsForAGroupAndTheyCanBeOrdered) {
     DeliveryApp app{{{101, "A", 20, 42}}, 5};
     Kiosk kiosk{app,

@@ -331,6 +331,17 @@ void DeliveryApp::checkout(bool addRose) {
         : "\xE4\xB8\x80\xE5\x80\x8B\xE4\xBA\xBA\xE4\xB9\x9F\xE8\xA6\x81\xE5\xA5\xBD\xE5\xA5\xBD\xE7\x94\x9F\xE6\xB4\xBB";
     const int total = std::max(0, session_.cart().total() + deliveryFee + roseFee - discount);
     if (lines.empty()) throw std::logic_error("The cart is empty");
+    // What the set meals saved: each deal's dishes at their own prices, minus the deal price.
+    int dealSavings = 0;
+    if (loadDeals_) {
+        for (const auto& deal : loadDeals_(restaurant.id)) {
+            for (const auto& line : lines) {
+                if (line.code != deal.code) continue;
+                const int saved = dealValue(deal, session_.menu()) - line.unitPrice;
+                if (saved > 0) dealSavings += saved * line.quantity;
+            }
+        }
+    }
     const int number = session_.nextOrderNumber();
     const std::string code = makeOrderCode(restaurant.id, number);
     const std::string ts = storage::currentTimestamp();
@@ -344,7 +355,7 @@ void DeliveryApp::checkout(bool addRose) {
     const KitchenTicket ticket = kitchen_.enqueue(lines);
     receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
                        ticket.ordersAhead, ticket.waitMinutes, couponCode, discount, roseFee, note,
-                       false, "", "", 0, false, ""};
+                       false, "", "", 0, false, "", dealSavings};
     if (figures_.active()) {
         const FigureDraw draw = figures_.draw();
         if (!figuresPath_.empty()) figures_.save(figuresPath_);

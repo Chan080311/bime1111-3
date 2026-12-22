@@ -200,6 +200,11 @@ void ReceiptView::render(std::ostream& out) const {
     }
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
+    if (receipt_.dealSavings > 0) {
+        ui::row(out, ui::styled("Set meals saved you " + ui::formatPrice(receipt_.dealSavings) +
+                                    " against ordering their dishes one by one.",
+                                ui::Style::Success, color_));
+    }
     if (!receipt_.note.empty()) {
         ui::rule(out, ui::Rule::Middle);
         for (const auto& line : ui::wrap("Note: " + receipt_.note, ui::kContentWidth)) {

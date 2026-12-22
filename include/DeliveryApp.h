@@ -1,6 +1,7 @@
 #ifndef FOODPANDA_DELIVERYAPP_H
 #define FOODPANDA_DELIVERYAPP_H
 
+#include "Menu/Deal.h"
 #include "Menu/Language.h"
 #include "Order/Coupon.h"
 #include "Order/Kitchen.h"
@@ -15,6 +16,7 @@
 #include "Panel/Restaurant/RestaurantPanel.h"
 #include "Panel/Stats/StatsPanel.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -57,6 +59,10 @@ public:
     void configureFigures(const std::string& seriesPath, const std::string& linesPath,
                           std::string collectionPath = "");
     void setFigures(FigureCollection figures) { figures_ = std::move(figures); }
+    /// @brief Gives each restaurant's set-meal deals, so receipts can show what they saved.
+    void setDealLoader(std::function<std::vector<Deal>(int restaurantId)> loadDeals) {
+        loadDeals_ = std::move(loadDeals);
+    }
     const FigureCollection& figures() const { return figures_; }
     void setCoupons(std::vector<Coupon> coupons) { coupons_ = std::move(coupons); }
     const std::vector<Coupon>& coupons() const { return coupons_; }
@@ -156,6 +162,7 @@ private:
     Panel figuresScreen_;
     FigureCollection figures_;
     std::string figuresPath_;
+    std::function<std::vector<Deal>(int restaurantId)> loadDeals_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;

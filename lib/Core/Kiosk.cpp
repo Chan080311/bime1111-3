@@ -122,6 +122,7 @@ Kiosk::Kiosk(DeliveryApp& app, MenuLoader loadMenu, DealLoader loadDeals, MenuSa
       loadMenu_(std::move(loadMenu)),
       loadDeals_(std::move(loadDeals)),
       saveMenu_(std::move(saveMenu)) {
+    if (loadDeals_) app_.setDealLoader(loadDeals_);
     if (const auto& draft = app_.savedDraft()) {
         app_.setMessage("Saved cart found for " + draft->restaurantName + " (" +
                             std::to_string(draft->itemCount()) +
