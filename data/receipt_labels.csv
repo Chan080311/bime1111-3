@@ -1,10 +1,10 @@
-lang,title,order_code,restaurant,item,qty,subtotal,delivery_fee,total,note,thanks
-zh,電子點餐收據,訂單編號,餐廳,品項,數量,小計,外送費,總計,備註,感謝您的光臨！
-en,ELECTRONIC RECEIPT,Order Code,Restaurant,Item,Qty,Subtotal,Delivery Fee,Total,Note,Thank you for your order!
-ja,電子レシート,注文番号,店舗,商品,数量,小計,配送料,合計,備考,ご利用ありがとうございます！
-ko,전자 영수증,주문 번호,매장,메뉴,수량,소계,배달비,합계,요청사항,주문해 주셔서 감사합니다!
-de,ELEKTRONISCHER BELEG,Bestellnr.,Restaurant,Artikel,Menge,Zwischensumme,Liefergebühr,Gesamt,Hinweis,Vielen Dank für Ihre Bestellung!
-es,RECIBO ELECTRÓNICO,Código,Restaurante,Artículo,Cant.,Subtotal,Envío,Total,Nota,¡Gracias por su pedido!
-th,ใบเสร็จอิเล็กทรอนิกส์,รหัสคำสั่งซื้อ,ร้านอาหาร,รายการ,จำนวน,รวมย่อย,ค่าจัดส่ง,ยอดรวม,หมายเหตุ,ขอบคุณที่ใช้บริการ!
-vi,HÓA ĐƠN ĐIỆN TỬ,Mã đơn,Nhà hàng,Món,SL,Tạm tính,Phí giao hàng,Tổng cộng,Ghi chú,Cảm ơn quý khách!
-id,STRUK ELEKTRONIK,Kode Pesanan,Restoran,Menu,Jml,Subtotal,Ongkir,Total,Catatan,Terima kasih atas pesanan Anda!
+lang,title,order_code,restaurant,item,qty,subtotal,delivery_fee,total,note,thanks,time,discount,rose
+zh,電子點餐收據,訂單編號,餐廳,品項,數量,小計,外送費,總計,備註,感謝您的光臨！,時間,優惠折扣,玫瑰加購
+en,ELECTRONIC RECEIPT,Order Code,Restaurant,Item,Qty,Subtotal,Delivery Fee,Total,Note,Thank you for your order!,Time,Coupon discount,Rose add-on
+ja,電子レシート,注文番号,店舗,商品,数量,小計,配送料,合計,備考,ご利用ありがとうございます！,注文日時,クーポン割引,バラの追加
+ko,전자 영수증,주문 번호,매장,메뉴,수량,소계,배달비,합계,요청사항,주문해 주셔서 감사합니다!,주문 시간,쿠폰 할인,장미 추가
+de,ELEKTRONISCHER BELEG,Bestellnr.,Restaurant,Artikel,Menge,Zwischensumme,Liefergebühr,Gesamt,Hinweis,Vielen Dank für Ihre Bestellung!,Zeit,Gutscheinrabatt,Rose
+es,RECIBO ELECTRÓNICO,Código,Restaurante,Artículo,Cant.,Subtotal,Envío,Total,Nota,¡Gracias por su pedido!,Hora,Descuento de cupón,Rosa
+th,ใบเสร็จอิเล็กทรอนิกส์,รหัสคำสั่งซื้อ,ร้านอาหาร,รายการ,จำนวน,รวมย่อย,ค่าจัดส่ง,ยอดรวม,หมายเหตุ,ขอบคุณที่ใช้บริการ!,เวลา,ส่วนลดคูปอง,ดอกกุหลาบ
+vi,HÓA ĐƠN ĐIỆN TỬ,Mã đơn,Nhà hàng,Món,SL,Tạm tính,Phí giao hàng,Tổng cộng,Ghi chú,Cảm ơn quý khách!,Thời gian,Giảm giá,Hoa hồng
+id,STRUK ELEKTRONIK,Kode Pesanan,Restoran,Menu,Jml,Subtotal,Ongkir,Total,Catatan,Terima kasih atas pesanan Anda!,Waktu,Diskon kupon,Mawar

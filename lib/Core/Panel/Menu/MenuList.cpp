@@ -94,6 +94,18 @@ std::vector<std::vector<std::string>> MenuList::pages() const {
         const bool needsHeading = !hasCategory || newCategory;
         auto rows = itemRows(item, color_, cart_ ? cart_->remaining(item, menu_) :
                              (item.soldOut ? 0 : item.stock));
+        if (ratings_ && session_ && session_->isOpen()) {
+            if (const auto rating = ratings_->find(session_->restaurant().id, item.code)) {
+                const int codeWidth = std::max(4, text::displayWidth(item.code));
+                std::string label = "[" + ItemRatingStore::badge(rating->score) + "]";
+                if (!rating->note.empty()) label += " " + text::singleLine(rating->note);
+                const ui::Style style = rating->score >= 4 ? ui::Style::Success
+                    : rating->score <= 2 ? ui::Style::Warning : ui::Style::Dim;
+                rows.push_back(std::string(static_cast<std::size_t>(codeWidth + 1), ' ') +
+                               ui::styled(ui::clip(label, kMenuContentWidth - codeWidth - 1),
+                                          style, color_));
+            }
+        }
         auto& page = result.back();
         if (needsHeading) {
             page.push_back(ui::styled(ui::clip(category, kMenuContentWidth), ui::Style::Bold, color_));

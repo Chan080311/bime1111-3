@@ -60,6 +60,8 @@ private:
     std::map<int, Menu> editedMenus_;
     std::vector<Deal> dealsFor(int id) const;
     void addOrderLine(const std::string& line);
+    /// A sentence for each of the @p codes the customer rated 1-2, or "" when there are none.
+    std::string lowRatingReminder(const std::vector<std::string>& codes) const;
     void recommendCombo(const std::string& line);
     void refreshSpinChoices();
     void animateSpin(std::ostream& out, bool clearScreen);

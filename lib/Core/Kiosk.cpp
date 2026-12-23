@@ -10,6 +10,7 @@
 #include <optional>
 #include <iomanip>
 #include <random>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -153,8 +154,81 @@ bool Kiosk::handle(const std::string& line) {
             app_.session().close();
             app_.showPage(DeliveryApp::Page::Figures);
             app_.setMessage("Press Enter or type b to return to restaurants.");
+        } else if (single && command == "rate") {
+            if (app_.startRatingLatest()) {
+                app_.setMessage("Rate each dish 1-5 (optional #note), s to skip, or b to finish.");
+            } else {
+                app_.setMessage("There are no dishes to rate.", Style::Warning);
+            }
+        } else if (single && command == "save") {
+            try {
+                app_.setMessage("Receipt saved to " + app_.saveReceipt() + ".", Style::Success);
+            } catch (const std::exception& e) {
+                app_.setMessage(e.what(), Style::Error);
+            }
         } else {
-            app_.setMessage("Press Enter to return to restaurants.", Style::Warning);
+            app_.setMessage("Type rate to rate dishes, save to save this receipt, or press Enter to return to restaurants.",
+                            Style::Warning);
+        }
+    } else if (app_.page() == DeliveryApp::Page::Rate) {
+        if (single && command == "b") {
+            app_.session().close();
+            app_.showPage(DeliveryApp::Page::Restaurants);
+            app_.setMessage("Ratings saved. Ready for a new order.", Style::Success);
+        } else if (single && (command == "s" || command == "skip")) {
+            if (app_.advanceRate()) {
+                app_.setMessage("Skipped. Rate the next dish (1-5 [#note]) or s to skip.");
+            } else {
+                app_.session().close();
+                app_.showPage(DeliveryApp::Page::Restaurants);
+                app_.setMessage("Finished rating! Your ratings will remind you next time.", Style::Success);
+            }
+        } else {
+            const CartLine* current = app_.currentRateItem();
+            if (!current) {
+                app_.session().close();
+                app_.showPage(DeliveryApp::Page::Restaurants);
+                app_.setMessage("Finished rating!", Style::Success);
+            } else {
+                std::string note;
+                std::string head = line;
+                const std::size_t hashPos = line.find('#');
+                if (hashPos != std::string::npos) {
+                    head = line.substr(0, hashPos);
+                    note = line.substr(hashPos + 1);
+                    const std::size_t first = note.find_first_not_of(" 	");
+                    note = first == std::string::npos ? "" : note.substr(first);
+                }
+                std::istringstream hs(head);
+                std::string scoreTok, trailing;
+                hs >> scoreTok;
+                try {
+                    if (scoreTok.empty() || (hs >> trailing)) {
+                        throw std::invalid_argument("Enter 1-5 (optional #note), s to skip, or b to finish.");
+                    }
+                    const int score = integer(scoreTok, "Enter a rating from 1 to 5.");
+                    if (score < 1 || score > 5) {
+                        throw std::invalid_argument("Enter a rating from 1 to 5.");
+                    }
+                    ItemRating rating{app_.rateRestaurantId(), current->code, current->name, score, note};
+                    app_.ratings().set(rating);
+                    if (!app_.ratingsPath().empty()) {
+                        app_.ratings().saveCsv(app_.ratingsPath());
+                    }
+                    const std::string savedMsg = "Saved " + current->name + ": [" +
+                                                 ItemRatingStore::badge(score) + "]" +
+                                                 (note.empty() ? "" : " " + note) + ".";
+                    if (app_.advanceRate()) {
+                        app_.setMessage(savedMsg + " Rate next dish.", Style::Success);
+                    } else {
+                        app_.session().close();
+                        app_.showPage(DeliveryApp::Page::Restaurants);
+                        app_.setMessage(savedMsg + " All dishes rated!", Style::Success);
+                    }
+                } catch (const std::exception& e) {
+                    app_.setMessage(e.what(), Style::Error);
+                }
+            }
         }
     } else if (app_.page() == DeliveryApp::Page::Help) {
         if (command.empty() || (single && command == "b")) {
@@ -585,14 +659,17 @@ void Kiosk::reorderByCode(const std::string& code) {
     const CartRestoreResult restored = app_.restoreCartItems(record->lines);
     app_.menuList().firstPage();
     app_.showPage(DeliveryApp::Page::Menu);
+    std::vector<std::string> loadedCodes;
+    for (const auto& line : app_.session().cart().lines()) loadedCodes.push_back(line.code);
+    const std::string reminder = lowRatingReminder(loadedCodes);
     if (restored.skippedReasons.empty()) {
         app_.setMessage("Loaded order " + record->code +
-                            " into your cart. Continue ordering or type pay.",
-                        Style::Success);
+                            " into your cart. Continue ordering or type pay." + reminder,
+                        reminder.empty() ? Style::Success : Style::Warning);
     } else {
         app_.setMessage("Loaded " + std::to_string(restored.restoredLines) +
                             " lines from order " + record->code +
-                            "; skipped: " + join(restored.skippedReasons, "; ") + ".",
+                            "; skipped: " + join(restored.skippedReasons, "; ") + "." + reminder,
                         Style::Warning);
     }
 }
@@ -1108,6 +1185,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
             return;
         }
         std::vector<std::string> added;
+        std::vector<std::string> addedCodes;
         std::vector<std::string> problems;
         for (const auto& prev : last->lines) {
             const MenuItem* item = session.menu().find(prev.code);
@@ -1120,6 +1198,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
                 std::string entry = std::to_string(prev.quantity) + ui::kTimes + item->name;
                 if (!prev.note.empty()) entry += " (#" + prev.note + ")";
                 added.push_back(std::move(entry));
+                addedCodes.push_back(item->code);
             } catch (const std::invalid_argument& e) {
                 problems.push_back(std::string(e.what()) + ".");
             }
@@ -1128,10 +1207,12 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         const std::string additions = added.empty()
             ? ""
             : "Added last order (" + last->code + "): " + join(added, ", ") + ".";
+        const std::string reminder = lowRatingReminder(addedCodes);
         if (problems.empty() && !added.empty()) {
-            app_.setMessage(additions, Style::Success);
+            app_.setMessage(additions + reminder, reminder.empty() ? Style::Success : Style::Warning);
         } else if (!problems.empty()) {
-            app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
+            app_.setMessage(added.empty() ? join(problems, " ")
+                                          : additions + " " + join(problems, " ") + reminder,
                             added.empty() ? Style::Error : Style::Warning);
         } else {
             app_.setMessage("No previous order at this restaurant yet.", Style::Error);
@@ -1307,10 +1388,25 @@ void Kiosk::recommendCombo(const std::string& line) {
     }
 }
 
+std::string Kiosk::lowRatingReminder(const std::vector<std::string>& codes) const {
+    const OrderSession& session = app_.session();
+    std::string reminder;
+    for (const auto& code : std::set<std::string>(codes.begin(), codes.end())) {
+        const auto rating = app_.ratings().find(session.restaurant().id, code);
+        const MenuItem* item = session.menu().find(code);
+        if (!item || !rating || rating->score > 2) continue;
+        reminder += " Reminder: you rated " + item->name + " [" + ItemRatingStore::badge(rating->score) + "]";
+        if (!rating->note.empty()) reminder += " (" + rating->note + ")";
+        reminder += ".";
+    }
+    return reminder;
+}
+
 void Kiosk::addOrderLine(const std::string& line) {
     OrderSession& session = app_.session();
     const OrderParseResult parsed = parseOrderCode(line);
     std::vector<std::string> added;
+    std::vector<std::string> addedCodes;
     std::vector<std::string> problems;
     for (const auto& request : parsed.requests) {
         const MenuItem* item = session.menu().find(request.code);
@@ -1324,6 +1420,7 @@ void Kiosk::addOrderLine(const std::string& line) {
         try {
             session.cart().add(*item, request.quantity, request.note, &session.menu());
             added.push_back(std::to_string(request.quantity) + ui::kTimes + item->name);
+            addedCodes.push_back(item->code);
         } catch (const std::invalid_argument& e) {
             problems.push_back(std::string(e.what()) + ".");
         }
@@ -1333,11 +1430,13 @@ void Kiosk::addOrderLine(const std::string& line) {
 
     if (!added.empty()) app_.persistDraft();
 
+    const std::string reminder = lowRatingReminder(addedCodes);
     const std::string additions = added.empty() ? "" : "Added " + join(added, ", ") + ".";
     if (problems.empty() && !added.empty()) {
-        app_.setMessage(additions, Style::Success);
+        app_.setMessage(additions + reminder, reminder.empty() ? Style::Success : Style::Warning);
     } else if (!problems.empty()) {
-        app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
+        app_.setMessage(added.empty() ? join(problems, " ")
+                                      : additions + " " + join(problems, " ") + reminder,
                         added.empty() ? Style::Error : Style::Warning);
     } else {
         app_.setMessage("Type item codes to order, like A1x2 B1.", Style::Error);

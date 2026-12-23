@@ -1,15 +1,13 @@
 #include "Order/ReceiptExport.h"
+#include "Util/Csv.h"
 
-#include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <stdexcept>
+#include <system_error>
 #include <vector>
 
 namespace {
-
-namespace fs = std::filesystem;
 
 struct ReceiptLabels {
     std::string title = "ELECTRONIC RECEIPT";
@@ -22,106 +20,69 @@ struct ReceiptLabels {
     std::string total = "Total";
     std::string note = "Note";
     std::string thanks = "Thank you for your order!";
+    std::string time = "Time";
+    std::string discount = "Coupon discount";
+    std::string rose = "Rose add-on";
 };
 
-std::vector<std::string> splitCsv(const std::string& line) {
-    std::vector<std::string> cols;
-    std::stringstream ss(line);
-    std::string field;
-    while (std::getline(ss, field, ',')) {
-        cols.push_back(field);
-    }
-    return cols;
-}
-
 ReceiptLabels loadLabels(const std::string& lang, const std::string& labelsPath) {
-    ReceiptLabels result;
-    std::ifstream in(labelsPath, std::ios::in | std::ios::binary);
-    if (!in.is_open()) return result;
-
+    std::ifstream in(labelsPath, std::ios::binary);
     std::string line;
-    // Skip header row.
-    if (!std::getline(in, line)) return result;
-
+    std::getline(in, line);  // Header row.
     while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty()) continue;
-        const std::vector<std::string> cols = splitCsv(line);
-        if (cols.size() >= 11 && cols[0] == lang) {
-            result.title = cols[1];
-            result.orderCode = cols[2];
-            result.restaurant = cols[3];
-            result.item = cols[4];
-            result.qty = cols[5];
-            result.subtotal = cols[6];
-            result.deliveryFee = cols[7];
-            result.total = cols[8];
-            result.note = cols[9];
-            result.thanks = cols[10];
-            return result;
+        const std::vector<std::string> cols = csv::splitLine(line);
+        if (cols.size() == 14 && cols[0] == lang) {
+            return ReceiptLabels{cols[1], cols[2], cols[3], cols[4], cols[5], cols[6], cols[7],
+                                 cols[8], cols[9], cols[10], cols[11], cols[12], cols[13]};
         }
     }
-    return result;
-}
-
-std::string timestampText() {
-    const std::time_t now = std::time(nullptr);
-    const std::tm* local = std::localtime(&now);
-    if (!local) return "";
-    char buffer[32];
-    if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", local) == 0) return "";
-    return std::string(buffer);
+    return ReceiptLabels{};
 }
 
 }  // namespace
 
 std::string exportReceiptToFile(const Receipt& receipt,
+                                const std::string& timestamp,
                                 Language language,
                                 const std::string& outputDir,
                                 const std::string& labelsPath) {
-    std::error_code ec;
-    const fs::path dir(outputDir);
-    if (!fs::exists(dir, ec) && !fs::create_directories(dir, ec)) {
-        throw std::runtime_error("Cannot create receipts directory.");
-    }
+    const ReceiptLabels labels = loadLabels(languageCode(language), labelsPath);
+    std::error_code ignored;  // A folder that cannot be made fails the open below.
+    std::filesystem::create_directories(outputDir, ignored);
+    const std::string path = outputDir + "/receipt_" + receipt.code + ".txt";
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) throw std::runtime_error("Cannot write " + path);
 
-    const fs::path filePath = dir / ("receipt_" + receipt.code + ".txt");
-    std::ofstream out(filePath, std::ios::out | std::ios::binary);
-    if (!out.is_open()) {
-        throw std::runtime_error("Cannot write receipt file.");
-    }
-
-    const ReceiptLabels lb = loadLabels(languageCode(language), labelsPath);
-    const std::string now = timestampText();
-
-    out << "========================================\n";
-    out << "  " << lb.title << "\n";
-    out << "========================================\n";
-    out << lb.orderCode << ": " << receipt.code << "\n";
-    out << lb.restaurant << ": " << receipt.restaurant << "\n";
-    if (!now.empty()) out << "Time: " << now << "\n";
-    out << "----------------------------------------\n";
-    out << lb.item << " | " << lb.qty << " | " << lb.subtotal << "\n";
-    out << "----------------------------------------\n";
+    const std::string heavy = std::string(40, '=') + "\n";
+    const std::string light = std::string(40, '-') + "\n";
+    out << heavy << "  " << labels.title << "\n" << heavy;
+    out << labels.orderCode << ": " << receipt.code << "\n";
+    out << labels.restaurant << ": " << receipt.restaurant << "\n";
+    if (!timestamp.empty()) out << labels.time << ": " << timestamp << "\n";
+    out << light << labels.item << " | " << labels.qty << " | " << labels.subtotal << "\n" << light;
 
     int itemsSubtotal = 0;
     for (const auto& line : receipt.lines) {
-        const int lineTotal = line.subtotal();
-        itemsSubtotal += lineTotal;
-        out << line.name << "  x" << line.quantity << "  $" << lineTotal << "\n";
-        if (!line.note.empty()) {
-            out << "  (" << lb.note << ": " << line.note << ")\n";
-        }
+        itemsSubtotal += line.subtotal();
+        out << line.name << "  x" << line.quantity << "  $" << line.subtotal() << "\n";
+        if (!line.note.empty()) out << "  (" << labels.note << ": " << line.note << ")\n";
     }
 
-    out << "----------------------------------------\n";
-    out << lb.subtotal << ": $" << itemsSubtotal << "\n";
-    out << lb.deliveryFee << ": $" << receipt.deliveryFee << "\n";
-    out << lb.total << ": $" << receipt.total << "\n";
-    out << "========================================\n";
-    out << "  " << lb.thanks << "\n";
-    out << "========================================\n";
+    // The same amounts as the receipt page, so the lines add up to the total.
+    out << light;
+    out << labels.subtotal << ": $" << itemsSubtotal << "\n";
+    out << labels.deliveryFee << ": $" << receipt.deliveryFee << "\n";
+    if (receipt.discount > 0) {
+        out << labels.discount;
+        if (!receipt.couponCode.empty()) out << " (" << receipt.couponCode << ")";
+        out << ": -$" << receipt.discount << "\n";
+    }
+    if (receipt.roseFee > 0) out << labels.rose << ": $" << receipt.roseFee << "\n";
+    out << labels.total << ": $" << receipt.total << "\n";
+    if (!receipt.note.empty()) out << labels.note << ": " << receipt.note << "\n";
+    out << heavy << "  " << labels.thanks << "\n" << heavy;
 
     out.close();
-    return filePath.string();
+    if (!out) throw std::runtime_error("Cannot write " + path);
+    return path;
 }
