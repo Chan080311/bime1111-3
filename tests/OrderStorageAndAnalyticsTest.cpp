@@ -1,5 +1,6 @@
 #include "DeliveryApp.h"
 #include "Kiosk.h"
+#include "Menu/GetMenuData.h"
 #include "Order/OrderStorage.h"
 #include "Order/SalesAnalytics.h"
 #include "Util/Csv.h"
@@ -114,6 +115,93 @@ TEST(OrderStorageTest, PersistsHistoryAcrossRestartsAndContinuesOrderCodes) {
         ASSERT_TRUE(kiosk.handle("n"));  // skip the rose add-on
         ASSERT_EQ(app.history().size(), 2u);
         EXPECT_EQ(app.history().newest().code, "107A02");
+    }
+}
+
+TEST(OrderStorageTest, KeepsCategoriesRoseAndNoteAcrossRestarts) {
+    TempStorageDir tmp;
+    const std::string ordersCsv = tmp.file("orders.csv");
+    const std::string draftCsv = tmp.file("draft.csv");
+    const std::vector<Restaurant> restaurants = {{107, "Braised Pork House", 20, 46}};
+    const auto grandTotal = [](DeliveryApp& app, Kiosk& kiosk) {
+        kiosk.handle("history");
+        kiosk.handle("grand total");
+        EXPECT_EQ(app.page(), DeliveryApp::Page::GrandTotal);
+        std::ostringstream out;
+        app.render(out);
+        return out.str();
+    };
+
+    std::string before;
+    std::string note;
+    {
+        DeliveryApp app(restaurants, 5, false);
+        app.configureStorage(ordersCsv, draftCsv);
+        Kiosk kiosk(app, [](int) { return makeSampleMenu(); });
+        ASSERT_TRUE(kiosk.handle("open 107"));
+        ASSERT_TRUE(kiosk.handle("A1x2 B1"));
+        ASSERT_TRUE(kiosk.handle("pay"));
+        ASSERT_TRUE(kiosk.handle("y"));  // add the rose
+        note = app.history().newest().note;
+        ASSERT_TRUE(kiosk.handle(""));
+        before = grandTotal(app, kiosk);
+    }
+
+    DeliveryApp app(restaurants, 5, false);
+    app.configureStorage(ordersCsv, draftCsv);
+    EXPECT_EQ(app.skippedJournalLines(), 0);
+    ASSERT_EQ(app.history().size(), 1u);
+    const OrderRecord& loaded = app.history().newest();
+    EXPECT_EQ(loaded.lines[0].category, "Mains");
+    EXPECT_EQ(loaded.lines[1].category, "Soups");
+    EXPECT_EQ(loaded.roseFee, 50);
+    EXPECT_EQ(loaded.total, 195);  // 2*45 + 35 + 20 delivery + 50 rose
+    EXPECT_FALSE(note.empty());
+    EXPECT_EQ(loaded.note, note);
+
+    Kiosk kiosk(app, [](int) { return makeSampleMenu(); });
+    const std::string after = grandTotal(app, kiosk);
+    EXPECT_EQ(after.find("Uncategorized"), std::string::npos);
+    // The same totals and shares as before the restart; only the message row may differ.
+    EXPECT_EQ(after.substr(0, after.rfind("\xE2\x94\x98")), before.substr(0, before.rfind("\xE2\x94\x98")));
+}
+
+TEST(OrderStorageTest, LoadsJournalsWrittenBeforeTheCategoryColumns) {
+    TempStorageDir tmp;
+    const std::string ordersCsv = tmp.file("orders.csv");
+    {
+        std::ofstream out(ordersCsv, std::ios::binary);
+        out << "order_number,order_code,timestamp,restaurant_id,restaurant_name,delivery_fee,"
+               "restaurant_rating,item_code,item_name,unit_price,quantity,note,line_subtotal,"
+               "coupon_code,discount\n";
+        out << "1,107A01,2026-12-20 12:00:00,107,Shop A,20,45,A1,Rice,45,2,,90,SAVE,10\n";
+    }
+    // A new order goes under the old header.
+    OrderRecord added{2, "107A02", {107, "Shop A", 20, 45}, {{"B1", "Soup", 35, 1, "", "Soups"}}, 105, 20};
+    added.roseFee = 50;
+    storage::appendOrder(ordersCsv, added);
+
+    const OrderLoadResult loaded = storage::loadOrders(ordersCsv);
+    EXPECT_EQ(loaded.skippedLines, 0);
+    ASSERT_EQ(loaded.orders.size(), 2u);
+    EXPECT_EQ(loaded.orders[0].total, 100);
+    EXPECT_EQ(loaded.orders[0].lines[0].category, "");
+    EXPECT_EQ(loaded.orders[1].total, 105);
+    EXPECT_EQ(loaded.orders[1].lines[0].category, "Soups");
+}
+
+TEST(OrderStorageTest, DemoOrdersUseTheMenusCategories) {
+    TempStorageDir tmp;
+    const std::string ordersCsv = tmp.file("orders.csv");
+    storage::seedDemoOrders(ordersCsv);
+    for (const auto& order : storage::loadOrders(ordersCsv).orders) {
+        const Menu menu = getMenuDataOrEmpty(menuPathFor(order.restaurant.id));
+        for (const auto& line : order.lines) {
+            SCOPED_TRACE(order.code + " " + line.code);
+            const MenuItem* item = menu.find(line.code);
+            ASSERT_NE(item, nullptr);
+            EXPECT_EQ(line.category, item->category);
+        }
     }
 }
 

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <deque>
+#include <filesystem>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -104,6 +105,23 @@ TEST(FiguresTest, SavesAndLoadsTheCollectionAndPityCounter) {
     EXPECT_EQ(loaded.count("rice"), 2);
     EXPECT_EQ(loaded.owned(), 1);
     EXPECT_EQ(loaded.drawsUntilPity(), kPityAfter + 1 - 3);
+}
+
+// data/runtime/ does not exist on the first run or after --reset.
+TEST(FiguresTest, SaveMakesAMissingFolder) {
+    TemporaryCsv file;
+    const auto folder = std::filesystem::path(file.path()).parent_path() / "runtime";
+    const std::string path = (folder / "collection.csv").string();
+    FakeRandom random;
+    random.rolls = {0};
+    FigureCollection collection(testSeries(), random.function());
+    collection.draw();
+    collection.save(path);
+
+    FigureCollection loaded(testSeries(), random.function());
+    loaded.load(path);
+    EXPECT_EQ(loaded.count("rice"), 1);
+    std::filesystem::remove_all(folder);
 }
 
 TEST(FiguresTest, LoadsTheSeriesAndRejectsChancesOverOneHundred) {
