@@ -2,6 +2,7 @@
 #include "Menu/Language.h"
 #include "Order/Budget.h"
 #include "Order/OrderCode.h"
+#include "Order/SplitBill.h"
 
 #include <algorithm>
 #include <cctype>
@@ -166,8 +167,23 @@ bool Kiosk::handle(const std::string& line) {
             } catch (const std::exception& e) {
                 app_.setMessage(e.what(), Style::Error);
             }
+        } else if (command == "split") {
+            try {
+                const std::string hint = "Enter how many people share the bill (1-" +
+                                         std::to_string(kMaxSplitPeople) + "), like split 3.";
+                std::string trailing;
+                const int people = integer(extra, hint.c_str());
+                if (input >> trailing || people < 1 || people > kMaxSplitPeople)
+                    throw std::invalid_argument(hint);
+                app_.splitReceipt(people);
+                app_.setMessage(people == 1 ? "The bill is not split."
+                                            : "Bill split between " + std::to_string(people) + " people.",
+                                Style::Success);
+            } catch (const std::exception& e) {
+                app_.setMessage(e.what(), Style::Error);
+            }
         } else {
-            app_.setMessage("Type rate to rate dishes, save to save this receipt, or press Enter to return to restaurants.",
+            app_.setMessage("Type rate, split 3 or save, or press Enter to return to restaurants.",
                             Style::Warning);
         }
     } else if (app_.page() == DeliveryApp::Page::Rate) {

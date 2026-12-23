@@ -70,6 +70,7 @@ struct Receipt {
     bool figureNew = false;     ///< First time the customer got this figure.
     std::string figureMessage;  ///< The lines for this draw.
     int dealSavings = 0;        ///< What the set meals saved against ordering their dishes alone.
+    int splitPeople = 0;        ///< How many people share the bill; below 2 hides the split.
 };
 
 /// Formats cart/order lines (quantity, name, subtotal and optional note) for a box of @p width columns.
