@@ -92,7 +92,7 @@ public:
 
     /// @brief Reads counts saved by save(); a missing file changes nothing.
     void load(const std::string& path);
-    /// @brief Writes the counts and the pity counter to @p path.
+    /// @brief Writes the counts and the pity counter to @p path, making its folder if needed.
     void save(const std::string& path) const;
 
 private:

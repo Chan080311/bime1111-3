@@ -77,10 +77,10 @@ Windows 使用者請先在 PowerShell 或 cmd 執行 `chcp 65001`，再執行 `.
 - 一套 6 隻：吃飯、喝湯、奶茶熊貓（普通，各 20%）、外送員、廚師熊貓（稀有，各 8%）、金色熊貓（隱藏版，2%），空盒 22%。公仔與台詞在 `data/figures/series.csv` 和 `data/figures/lines.csv`，可以自行修改（機率加起來不能超過 100）。
 - 保底：連續 10 次沒抽到稀有以上，第 11 次一定是稀有或隱藏版（依兩者的機率比例抽）。
 - 在餐廳頁或收據頁輸入 `figures` 開啟收藏頁，查看已收集的公仔（沒抽到的顯示 `???`）、每隻的機率、空盒機率，以及距離保底還有幾單；按 Enter 或 `b` 返回。
-- 收藏存在 `data/figures/collection.csv`（`--no-persist` 時不存檔）。
+- 收藏存在 `data/runtime/collection.csv`（`--no-persist` 時不存檔，`--reset` 會一併清除）。
 
 訂單歷史：
-- 菜單頁會照常顯示餐點分類標題。分類資料也會隨訂單保存。
+- 菜單頁會照常顯示餐點分類標題。分類、玫瑰花加購與收據備註都會隨訂單保存，重開程式後仍在（舊版存檔沒有分類，會顯示為 `Uncategorized`）。
 - 在歷史頁輸入 `grand total` 開啟消費統計頁，查看含外送費的消費總額，以及早餐、飲品等分類的花費與佔總消費比例；外送費與玫瑰花加購（若有）也會顯示其金額和比例。
 - 按 Enter 或輸入 `b` 回到訂單歷史。
 
@@ -96,7 +96,7 @@ Windows 使用者請先在 PowerShell 或 cmd 執行 `chcp 65001`，再執行 `.
 ## 資料檔與重設
 
 - `data/` 底下進版控的檔案（餐廳、菜單、翻譯、套餐、優惠券）是出貨資料，程式執行時**不會改動**它們。
-- 執行時產生的東西都寫在 `data/runtime/`（不進版控）：訂單紀錄 `orders.csv`、未結帳的購物車 `draft_cart.csv`、銷售報表 `sales_report.csv`，以及扣過庫存或被店家後台改過的菜單 `menus/<ID>.csv`。某家店在這裡有菜單時，就會優先讀這份。
+- 執行時產生的東西都寫在 `data/runtime/`（不進版控）：訂單紀錄 `orders.csv`、未結帳的購物車 `draft_cart.csv`、銷售報表 `sales_report.csv`、公仔收藏 `collection.csv`，以及扣過庫存或被店家後台改過的菜單 `menus/<ID>.csv`。某家店在這裡有菜單時，就會優先讀這份。
 - `./main --reset` 會先刪掉 `data/runtime/`，回到出貨時的狀態。Demo 前建議用它開始。
 - `./main --demo-data` 會把 `data/runtime/orders.csv` 換成一組示範訂單，方便展示歷史與統計頁。
 - `./main --no-persist` 不讀寫訂單、購物車和菜單，所有變更只保留在這次執行；只有手動輸入 `export` 時仍會寫出 `data/runtime/sales_report.csv`。
@@ -121,7 +121,7 @@ include/                    lib/Core/
 tools/cli/main.cpp          程式進入點
 tools/check_rules.sh        課程規範檢查（make check）
 data/                       餐廳、菜單、翻譯、套餐與優惠券（出貨資料，不會被改動）
-data/runtime/               執行時產生的訂單、購物車、報表與庫存（不進版控）
+data/runtime/               執行時產生的訂單、購物車、報表、公仔收藏與庫存（不進版控）
 docs/HW5-README.md          HW5 原本的說明（輸出格式規格）
 ```
 

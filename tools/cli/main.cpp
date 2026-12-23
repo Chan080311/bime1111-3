@@ -14,9 +14,9 @@
 namespace {
 
 // Everything the kiosk writes while it runs (orders, the unfinished cart, the
-// sales report, and menus with updated stock or admin edits) goes here, so the
-// shipped files under data/ never change. Delete it, or start with --reset,
-// to begin again from the shipped data.
+// sales report, the figure collection, and menus with updated stock or admin
+// edits) goes here, so the shipped files under data/ never change. Delete it,
+// or start with --reset, to begin again from the shipped data.
 const std::string kRuntimeDir = "data/runtime";
 const std::string kSavedMenuDir = kRuntimeDir + "/menus";
 
@@ -65,7 +65,7 @@ int main(int argc, char* argv[]) {
         app.setLanguage(initialLang);
         app.configureCoupons("data/coupons.csv");
         app.configureFigures("data/figures/series.csv", "data/figures/lines.csv",
-                             persist ? "data/figures/collection.csv" : "");
+                             persist ? kRuntimeDir + "/collection.csv" : "");
         if (persist || seedDemo) {
             app.configureStorage(ordersCsv, kRuntimeDir + "/draft_cart.csv",
                                  kRuntimeDir + "/sales_report.csv");

@@ -8,6 +8,8 @@ program=./main
 raw=$(printf '%s\n' "open 107" "qr" "" "a1x2 B1 #no cilantro, extra soup A9" "A3" "C2*100" "u" "pay" "n" "" \
     "sort rating" "open 999" "help" "b" "q" | "$program" --no-clear --reset) || exit 1
 plain=$(printf '%s\n' "107" "qr" "b" "q" | "$program" --no-color --no-clear) || exit 1
+# The session above drew a blind box; --reset must clear that collection too.
+reset=$(printf '%s\n' "figures" "b" "q" | "$program" --no-color --no-clear --reset) || exit 1
 esc=$(printf '\033')
 out=$(printf '%s\n' "$raw" | sed "s/$esc\\[[0-?]*[ -/]*[@-~]//g" | tr -d '\r')
 
@@ -48,6 +50,11 @@ if printf '%s\n' "$raw" | grep -qF "${esc}[2J"; then
 fi
 if printf '%s\n' "$plain" | grep -qF "$esc"; then
     echo "smoke: unexpected ESC with --no-color --no-clear"
+    status=1
+fi
+
+if ! printf '%s\n' "$reset" | grep -qF "Collected 0 / 6"; then
+    echo "smoke: --reset kept the figure collection"
     status=1
 fi
 

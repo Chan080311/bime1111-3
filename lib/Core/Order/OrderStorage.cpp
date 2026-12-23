@@ -16,7 +16,7 @@ namespace {
 constexpr char kOrdersHeader[] =
     "order_number,order_code,timestamp,restaurant_id,restaurant_name,delivery_fee,"
     "restaurant_rating,item_code,item_name,unit_price,quantity,note,line_subtotal,"
-    "coupon_code,discount";
+    "coupon_code,discount,category,rose_fee,order_note";
 constexpr char kDraftHeader[] =
     "restaurant_id,restaurant_name,item_code,item_name,unit_price,quantity,note";
 
@@ -104,6 +104,9 @@ void appendOrder(const std::string& path, const OrderRecord& record) {
             std::to_string(item.subtotal()),
             record.couponCode,
             std::to_string(record.discount),
+            item.category,
+            std::to_string(record.roseFee),
+            record.note,
         }) << '\n';
     }
     out.flush();
@@ -155,17 +158,26 @@ OrderLoadResult loadOrders(const std::string& path) {
                     discount = csv::parseInt(fields[14], "discount");
                 }
             }
+            // Journals written before these columns existed load without them.
+            std::string category;
+            int roseFee = 0;
+            std::string orderNote;
+            if (fields.size() >= 18) {
+                category = fields[15];
+                if (!fields[16].empty()) roseFee = csv::parseInt(fields[16], "rose_fee");
+                orderNote = fields[17];
+            }
 
             if (orderNumber <= 0 || orderCode.empty() || restaurantId <= 0 ||
                 deliveryFee < 0 || rating < 0 || rating > 50 ||
                 code.empty() || name.empty() || unitPrice < 0 ||
                 quantity <= 0 || quantity > Cart::kMaxQuantity ||
-                lineSubtotal != unitPrice * quantity || discount < 0) {
+                lineSubtotal != unitPrice * quantity || discount < 0 || roseFee < 0) {
                 ++result.skippedLines;
                 continue;
             }
 
-            CartLine cartLine{code, name, unitPrice, quantity, note, ""};
+            CartLine cartLine{code, name, unitPrice, quantity, note, category};
             const auto found = indexByOrderNumber.find(orderNumber);
             if (found == indexByOrderNumber.end()) {
                 OrderRecord record;
@@ -176,7 +188,9 @@ OrderLoadResult loadOrders(const std::string& path) {
                 record.deliveryFee = deliveryFee;
                 record.couponCode = couponCode;
                 record.discount = discount;
-                record.total = std::max(0, deliveryFee + cartLine.subtotal() - discount);
+                record.roseFee = roseFee;
+                record.note = orderNote;
+                record.total = std::max(0, deliveryFee + roseFee + cartLine.subtotal() - discount);
                 record.lines.push_back(std::move(cartLine));
                 indexByOrderNumber[orderNumber] = result.orders.size();
                 result.orders.push_back(std::move(record));
@@ -185,7 +199,7 @@ OrderLoadResult loadOrders(const std::string& path) {
                 record.lines.push_back(std::move(cartLine));
                 int subtotal = 0;
                 for (const auto& l : record.lines) subtotal += l.subtotal();
-                record.total = std::max(0, record.deliveryFee + subtotal - record.discount);
+                record.total = std::max(0, record.deliveryFee + record.roseFee + subtotal - record.discount);
             }
         } catch (const std::exception&) {
             ++result.skippedLines;
@@ -215,37 +229,50 @@ int seedDemoOrders(const std::string& path) {
     const Restaurant r107{107, "Rice Kitchen", 25, 39};
     const Restaurant r108{108, "Curry House", 40, 43};
 
+    // The dishes' categories, spelled as in data/menus/ so that new orders join them.
+    const std::string kBreakfast = "\xE6\x97\xA9\xE9\xA4\x90 Breakfast";
+    const std::string kDrinks = "\xE9\xA3\xB2\xE5\x93\x81 Drinks";
+    const std::string kSushi = "\xE5\xA3\xBD\xE5\x8F\xB8 Sushi";
+    const std::string kSnacks = "\xE5\xB0\x8F\xE9\xA3\x9F Sides";
+    const std::string kNoodles = "\xE9\xBA\xB5 Noodles";
+    const std::string kDishes = "\xE8\x8F\x9C Sides";
+    const std::string kRice = "\xE9\xA3\xAF\xE9\xA1\x9E Rice";
+    const std::string kSoup = "\xE6\xB9\xAF\xE5\x93\x81 Soup";
+    const std::string kSides = "\xE5\xB0\x8F\xE8\x8F\x9C Sides";
+    const std::string kCurry = "Curry rice";
+    const std::string kCurryDrinks = "Drinks";
+
     const std::vector<OrderRecord> demo = {
         {1, makeOrderCode(101, 1), r101,
-         {{"A1", "Egg crepe", 45, 2, "less oil", ""}, {"B1", "Soy milk", 30, 2, "no ice", ""}},
+         {{"A1", "Egg crepe", 45, 2, "less oil", kBreakfast}, {"B1", "Soy milk", 30, 2, "no ice", kDrinks}},
          170, 20, "2026-12-20 08:25:00", "", 0},
         {2, makeOrderCode(101, 2), r101,
-         {{"A3", "Radish cake", 45, 2, "", ""}, {"B3", "Milk tea", 40, 1, "less sugar", ""}},
+         {{"A3", "Radish cake", 45, 2, "", kBreakfast}, {"B3", "Milk tea", 40, 1, "less sugar", kDrinks}},
          130, 20, "2026-12-20 09:10:00", "NTU20", 20},
         {3, makeOrderCode(107, 3), r107,
-         {{"A1", "Braised pork rice", 35, 3, "extra sauce", ""}, {"B1", "Meatball soup", 30, 2, "", ""}},
+         {{"A1", "Braised pork rice", 35, 3, "extra sauce", kRice}, {"B1", "Meatball soup", 30, 2, "", kSoup}},
          190, 25, "2026-12-20 12:05:00", "", 0},
         {4, makeOrderCode(108, 4), r108,
-         {{"A1", "Chicken curry rice", 120, 2, "less spicy", ""}, {"C1", "Black tea", 25, 2, "no ice", ""}},
+         {{"A1", "Chicken curry rice", 120, 2, "less spicy", kCurry}, {"C1", "Black tea", 25, 2, "no ice", kCurryDrinks}},
          280, 40, "2026-12-20 12:35:00", "PANDA50", 50},
         {5, makeOrderCode(103, 5), r103,
-         {{"A1", "Beef noodle soup", 180, 1, "extra spicy", ""}, {"B1", "Braised egg", 20, 2, "", ""}},
+         {{"A1", "Beef noodle soup", 180, 1, "extra spicy", kNoodles}, {"B1", "Braised egg", 20, 2, "", kDishes}},
          220, 30, "2026-12-20 13:15:00", "FREESHIP", 30},
         {6, makeOrderCode(101, 6), r101,
-         {{"B2", "Black tea", 35, 2, "no ice", ""}, {"A1", "Egg crepe", 45, 1, "", ""}},
+         {{"B2", "Black tea", 35, 2, "no ice", kDrinks}, {"A1", "Egg crepe", 45, 1, "", kBreakfast}},
          135, 20, "2026-12-20 15:20:00", "", 0},
         {7, makeOrderCode(102, 7), r102,
-         {{"A1", "Salmon sushi", 150, 2, "", ""}, {"B3", "Miso soup", 45, 2, "", ""}},
+         {{"A1", "Salmon sushi", 150, 2, "", kSushi}, {"B3", "Miso soup", 45, 2, "", kSnacks}},
          401, 50, "2026-12-20 18:15:00", "SAVE10", 39},
         {8, makeOrderCode(107, 8), r107,
-         {{"A1", "Braised pork rice", 35, 2, "", ""}, {"A2", "Chicken leg rice", 95, 2, "", ""},
-          {"C1", "Blanched greens", 40, 1, "", ""}},
+         {{"A1", "Braised pork rice", 35, 2, "", kRice}, {"A2", "Chicken leg rice", 95, 2, "", kRice},
+          {"C1", "Blanched greens", 40, 1, "", kSides}},
          275, 25, "2026-12-20 18:50:00", "PANDA50", 50},
         {9, makeOrderCode(108, 9), r108,
-         {{"A2", "Pork cutlet curry", 150, 2, "", ""}, {"C2", "Lassi", 55, 2, "no ice", ""}},
+         {{"A2", "Pork cutlet curry", 150, 2, "", kCurry}, {"C2", "Lassi", 55, 2, "no ice", kCurryDrinks}},
          409, 40, "2026-12-20 19:30:00", "SAVE10", 41},
         {10, makeOrderCode(107, 10), r107,
-         {{"A1", "Braised pork rice", 35, 2, "no cilantro", ""}, {"B2", "Miso soup", 25, 1, "", ""}},
+         {{"A1", "Braised pork rice", 35, 2, "no cilantro", kRice}, {"B2", "Miso soup", 25, 1, "", kSoup}},
          100, 25, "2026-12-20 22:40:00", "NTU20", 20},
     };
 

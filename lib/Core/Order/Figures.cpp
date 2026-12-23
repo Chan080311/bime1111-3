@@ -2,10 +2,12 @@
 #include "Util/Csv.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <random>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 namespace {
@@ -159,6 +161,9 @@ void FigureCollection::load(const std::string& path) {
 }
 
 void FigureCollection::save(const std::string& path) const {
+    const auto folder = std::filesystem::path(path).parent_path();
+    std::error_code ignored;  // A folder that cannot be made fails the open below.
+    if (!folder.empty()) std::filesystem::create_directories(folder, ignored);
     std::ofstream file(path, std::ios::trunc);
     if (!file) throw std::runtime_error("Cannot write " + path);
     file << "id,count\n";
