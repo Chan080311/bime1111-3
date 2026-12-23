@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Drives the real ./main live, typing the demo commands with a typing effect.
 #
-#   bash tools/demo.sh              press Space or Enter to enter each typed command
-#   bash tools/demo.sh --auto       enter them by itself after the seconds listed below
+#   bash tools/demo.sh              press Space or Enter for the next command
+#   bash tools/demo.sh --auto       go on by itself after the seconds listed below
 #   bash tools/demo.sh --speed 0.1  seconds per character (default 0.06)
 #
 # Keys at a stop: Space/Enter = go on, m = type one line yourself, q = quit,
@@ -14,66 +14,66 @@
 
 export LC_ALL=C.UTF-8   # so the Chinese notes are handled by character, not byte
 
-# "SECONDS|command|note", in order. Each command is typed first, then its note;
-# both wait at the prompt while you talk, then the note is deleted and the command
-# is entered. SECONDS is how long the command's result stays on screen, with the
-# next command and note typed below it: at least 2, and 0 means nothing to explain
-# (2 seconds in both modes, no key needed). No command is just Enter. opening is
-# the same for the first screen.
+# "SECONDS|command|note", in order. For each step the command and its note are
+# typed, stay for $hold seconds to be read, then the note is deleted and the
+# command is entered. SECONDS is how long to stay on the result before the next
+# command is typed; 0 means nothing to explain, so go straight on in both modes.
+# No command is just Enter. opening is the stay on the first screen.
+hold=2
 opening=2
 steps=(
     # 1. Come in: restaurant list, languages
-    "3|lang en|切換成英文菜單"
+    "2|lang en|切換成英文菜單"
     # 2. Read the menu: stock left, offline QR menu
-    "9|107|進入商店頁"
+    "6|107|進入商店頁"
     "15|qr|手機掃描看菜單"
     "0||回到菜單"
     "0|lang zh|切換回中文"
     "0|b|回到餐廳列表"
     # 3. Decide: the wheel, a meal for two
-    "3|spin|打開轉盤"
-    "3|budget 100|設定預算，含外送費"
-    "8|start|開始轉"
+    "2|spin|打開轉盤"
+    "2|budget 100|設定預算，含外送費"
+    "4|start|開始轉"
     "0|b|離開轉盤"
     "0|107|進入商店頁"
-    "10|combo 300 for 2|兩人 300 元推薦套餐"
+    "7|combo 300 for 2|兩人 300 元推薦套餐"
     # 4. Order: cart, set meal, reset, favorites, reorder
-    "8|S1x2 #less rice|點兩份套餐，備註少飯"
-    "3|reset cart|清空購物車"
+    "5|S1x2 #less rice|點兩份套餐，備註少飯"
+    "2|reset cart|清空購物車"
     "0|b|回到餐廳列表"
-    "6|fav|查看常點餐點"
-    "4|1|直接點第一名"
-    "7|again|再點一次上次的訂單"
-    "4|S1x2|再加兩份套餐"
+    "4|fav|查看常點餐點"
+    "2|1|直接點第一名"
+    "5|again|再點一次上次的訂單"
+    "2|S1x2|再加兩份套餐"
     # 5. Check out: coupon, rose, split
-    "7|coupon FREESHIP|使用免運優惠券"
-    "5|pay|結帳"
-    "3|y|加購玫瑰"
-    "8|split 3|三個人分帳"
+    "5|coupon FREESHIP|使用免運優惠券"
+    "3|pay|結帳"
+    "2|y|加購玫瑰"
+    "5|split 3|三個人分帳"
     # 6. Receipt: number and wait, savings, blind box, export
-    "14|save|匯出收據"
+    "8|save|匯出收據"
     # 7. Afterwards: ratings, history, spending, draft cart (q restarts the kiosk)
     "2|rate|替餐點評分"
-    "4|2 #too salty|給兩分，備註太鹹"
+    "2|2 #too salty|給兩分，備註太鹹"
     "0|b|結束評分"
-    "5|history|查看訂單歷史"
-    "8|grand total|查看花費統計"
+    "3|history|查看訂單歷史"
+    "5|grand total|查看花費統計"
     "0|b|回到訂單歷史"
     "0|b|回到餐廳列表"
     "0|107|進入商店頁"
-    "7|A1|再點踩雷的餐點"
+    "5|A1|再點踩雷的餐點"
     "2|q|還沒結帳就離開"
-    "6|resume|恢復購物車草稿"
+    "4|resume|恢復購物車草稿"
     "0|reset cart|清空購物車"
     "0|b|回到餐廳列表"
     # 8. The store: restock, price, sales and peak hours
     "0|admin|進入店家後台"
     "0|1234|輸入店家密碼"
-    "4|open 107|選擇要管理的店"
-    "4|restock A3 10|替賣完的餐點補貨"
-    "4|price A1 40|修改價格"
+    "2|open 107|選擇要管理的店"
+    "2|restock A3 10|替賣完的餐點補貨"
+    "2|price A1 40|修改價格"
     "0|lock|離開後台"
-    "12|stats|銷售排行與尖峰時段"
+    "8|stats|銷售排行與尖峰時段"
 )
 
 speed=0.06
@@ -205,16 +205,15 @@ restart() {
     wait "$kiosk"
     printf '\n$ '
     type_step "./main" "重新打開程式"
-    sleep 2
+    sleep "$hold"
     enter "重新打開程式"
     start_kiosk
 }
 
-# Waits with the command $2 and note $3 typed but not entered: for a key, or for $1 seconds
-# with --auto.
+# Stays on the result: for a key, or for $1 seconds with --auto.
 stop() {
     local key
-    if [ "$1" = 0 ]; then sleep 2; return; fi
+    if [ "$1" = 0 ]; then sleep 0.5; return; fi
     while true; do
         drain
         key=
@@ -226,10 +225,7 @@ stop() {
         fi
         case $key in
             q|Q) finish ;;
-            m|M)   # clear the line, take one from the keyboard, then type it again
-                erase "$2$arrow$3"
-                manual
-                type_step "$2" "$3" ;;
+            m|M) manual ;;
             ''|' ') return ;;
         esac
     done
@@ -240,8 +236,9 @@ start_kiosk --demo-data
 seconds=$opening
 for step in "${steps[@]}"; do
     IFS='|' read -r next command note <<< "$step"
+    stop "$seconds"
     type_step "$command" "$note"
-    stop "$seconds" "$command" "$note"
+    sleep "$hold"
     enter "$note"
     if [ "$command" = q ]; then restart; else send "$command"; fi
     seconds=$next
