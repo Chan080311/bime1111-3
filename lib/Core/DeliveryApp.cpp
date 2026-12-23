@@ -36,6 +36,7 @@ public:
         ui::row(out, "u / reset cart / pay  Undo / clear cart / check out (saved to CSV)");
         ui::row(out, "y / n / b          Add rose (+$50) / skip (or Enter) / back at checkout");
         ui::row(out, "rate / save        On the receipt: rate each dish / save the receipt as text");
+        ui::row(out, "split 3            On the receipt: split the total between 3 people (split 1 to undo)");
         ui::row(out, "qr / b / n / p     Phone menu / back / next or prev menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
@@ -225,7 +226,8 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     receiptScreen_.addComponent(std::make_unique<Title>("Receipt", color_, &receipt_.restaurant));
     receiptScreen_.addComponent(std::make_unique<ReceiptView>(receipt_, color_));
     receiptScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
-        std::initializer_list<std::string_view>{"rate  Rate dishes    save  Save as a text file    Press Enter to return to restaurants."}, "Receipt > "));
+        std::initializer_list<std::string_view>{"rate  Rate dishes    split 3  Split the bill    save  Save as a text file",
+                                                "Press Enter to return to restaurants."}, "Receipt > "));
 
     helpScreen_.addComponent(std::make_unique<Title>("Help", color_));
     helpScreen_.addComponent(std::make_unique<HelpView>(color_));
@@ -451,7 +453,7 @@ void DeliveryApp::checkout(bool addRose) {
     const KitchenTicket ticket = kitchen_.enqueue(lines);
     receipt_ = Receipt{restaurant.name, std::move(lines), total, number, code, deliveryFee,
                        ticket.ordersAhead, ticket.waitMinutes, couponCode, discount, roseFee, note,
-                       false, "", "", 0, false, "", dealSavings};
+                       false, "", "", 0, false, "", dealSavings, 0};
     if (figures_.active()) {
         const FigureDraw draw = figures_.draw();
         if (!figuresPath_.empty()) figures_.save(figuresPath_);

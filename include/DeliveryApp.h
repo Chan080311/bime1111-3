@@ -72,6 +72,8 @@ public:
     /// @brief Saves the receipt on screen as a text file and returns its path.
     /// Throws std::runtime_error if saving is off or the file cannot be written.
     std::string saveReceipt() const;
+    /// @brief Shows the receipt's total split between @p people; 1 removes the split.
+    void splitReceipt(int people) { receipt_.splitPeople = people; }
     ItemRatingStore& ratings() { return ratings_; }
     const ItemRatingStore& ratings() const { return ratings_; }
     const std::string& ratingsPath() const { return ratingsPath_; }

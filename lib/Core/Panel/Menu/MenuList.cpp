@@ -1,4 +1,5 @@
 #include "Panel/Menu/MenuList.h"
+#include "Order/SplitBill.h"
 #include "Util/TextWidth.h"
 
 #include <algorithm>
@@ -212,6 +213,22 @@ void ReceiptView::render(std::ostream& out) const {
     }
     ui::rule(out, ui::Rule::Middle);
     ui::row(out, ui::amountRow("Total paid", ui::formatPrice(receipt_.total), ui::kContentWidth, color_));
+    if (receipt_.splitPeople > 1) {
+        const SplitBill bill = splitBill(receipt_.total, receipt_.splitPeople);
+        const std::string label = "Split " + std::to_string(receipt_.splitPeople) + " ways: ";
+        const auto shareRow = [&](const std::string& who, int amount) {
+            ui::row(out, ui::amountRow(label + who, ui::formatPrice(amount), ui::kContentWidth, color_));
+        };
+        const auto people = [](int count) {
+            return std::to_string(count) + (count == 1 ? " person pays" : " people pay each");
+        };
+        if (bill.payingMore > 0) {
+            shareRow(people(bill.payingMore), bill.share + 1);
+            shareRow(people(receipt_.splitPeople - bill.payingMore), bill.share);
+        } else {
+            shareRow("everyone pays", bill.share);
+        }
+    }
     if (receipt_.dealSavings > 0) {
         ui::row(out, ui::styled("Set meals saved you " + ui::formatPrice(receipt_.dealSavings) +
                                     " against ordering their dishes one by one.",
