@@ -1,6 +1,7 @@
 #ifndef FOODPANDA_PANEL_MENU_MENULIST_H
 #define FOODPANDA_PANEL_MENU_MENULIST_H
 
+#include "Order/ItemRating.h"
 #include "Order/OrderSession.h"
 #include "Panel/Component/Terminal.h"
 #include "Panel/Panel.h"
@@ -14,8 +15,10 @@ inline constexpr int kCartContentWidth = ui::kWidth - kMenuCellWidth - 5;
 /// Renders the rows of one menu page. The surrounding panel adds the frame.
 class MenuList : public Renderable {
 public:
-    MenuList(const Menu& menu, bool color, int pageSize = 5, const Cart* cart = nullptr)
-        : menu_(menu), color_(color), pageSize_(pageSize), cart_(cart) {}
+    MenuList(const Menu& menu, bool color, int pageSize = 5, const Cart* cart = nullptr,
+             const ItemRatingStore* ratings = nullptr, const OrderSession* session = nullptr)
+        : menu_(menu), color_(color), pageSize_(pageSize), cart_(cart),
+          ratings_(ratings), session_(session) {}
     void firstPage() { page_ = 0; }
     void setPageSize(int pageSize);
     int getPageSize() const { return pageSize_; }
@@ -30,6 +33,8 @@ private:
     int pageSize_;
     std::size_t page_ = 0;
     const Cart* cart_;
+    const ItemRatingStore* ratings_;
+    const OrderSession* session_;
 };
 
 class CartView : public Renderable {

@@ -4,6 +4,7 @@
 #include "Menu/Deal.h"
 #include "Menu/Language.h"
 #include "Order/Coupon.h"
+#include "Order/ItemRating.h"
 #include "Order/Kitchen.h"
 #include "Order/OrderHistory.h"
 #include "Order/OrderStorage.h"
@@ -45,7 +46,8 @@ public:
         Stats,
         Admin,
         Favorites,
-        Figures
+        Figures,
+        Rate
     };
 
     DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize = 5, bool color = false);
@@ -64,6 +66,16 @@ public:
         loadDeals_ = std::move(loadDeals);
     }
     const FigureCollection& figures() const { return figures_; }
+    void configureRatings(std::string ratingsPath);
+    ItemRatingStore& ratings() { return ratings_; }
+    const ItemRatingStore& ratings() const { return ratings_; }
+    const std::string& ratingsPath() const { return ratingsPath_; }
+    bool startRatingLatest();
+    int rateRestaurantId() const { return rateRestaurantId_; }
+    const CartLine* currentRateItem() const;
+    std::size_t rateIndex() const { return rateIndex_; }
+    std::size_t rateCount() const { return pendingRateItems_.size(); }
+    bool advanceRate();
     void setCoupons(std::vector<Coupon> coupons) { coupons_ = std::move(coupons); }
     const std::vector<Coupon>& coupons() const { return coupons_; }
 
@@ -142,6 +154,12 @@ private:
     std::string orderLogPath_;
     std::string draftCartPath_;
     std::string salesReportPath_ = "data/runtime/sales_report.csv";
+    std::string ratingsPath_;
+    ItemRatingStore ratings_;
+    int rateRestaurantId_ = 0;
+    std::string rateRestaurantName_;
+    std::vector<CartLine> pendingRateItems_;
+    std::size_t rateIndex_ = 0;
     std::optional<DraftCartSnapshot> savedDraft_;
     int skippedJournalLines_ = 0;
     std::vector<Coupon> coupons_;
@@ -163,6 +181,7 @@ private:
     FigureCollection figures_;
     std::string figuresPath_;
     std::function<std::vector<Deal>(int restaurantId)> loadDeals_;
+    Panel rateScreen_;
     RestaurantPanel* restaurantPanel_;
     MenuPanel* menuPanel_;
     HistoryPanel* historyPanel_;

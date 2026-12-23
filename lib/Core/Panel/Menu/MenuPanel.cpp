@@ -9,8 +9,9 @@ namespace {
 
 class MenuColumns : public Panel {
 public:
-    MenuColumns(const OrderSession& session, bool color, int pageSize) {
-        auto menu = std::make_unique<MenuList>(session.menu(), color, pageSize, &session.cart());
+    MenuColumns(const OrderSession& session, bool color, int pageSize, const ItemRatingStore* ratings) {
+        auto menu = std::make_unique<MenuList>(session.menu(), color, pageSize, &session.cart(),
+                                               ratings, &session);
         list_ = menu.get();
         addComponent(std::move(menu));
         auto cart = std::make_unique<CartView>(session, color);
@@ -41,9 +42,10 @@ private:
 
 }  // namespace
 
-MenuPanel::MenuPanel(const OrderSession& session, const Feedback& feedback, bool color, int pageSize) {
+MenuPanel::MenuPanel(const OrderSession& session, const Feedback& feedback, bool color, int pageSize,
+                     const ItemRatingStore* ratings) {
     addComponent(std::make_unique<Title>("Menu", color, &session.restaurant().name));
-    auto columns = std::make_unique<MenuColumns>(session, color, pageSize);
+    auto columns = std::make_unique<MenuColumns>(session, color, pageSize, ratings);
     list_ = &columns->list();
     addComponent(std::move(columns));
     addComponent(std::make_unique<CommandBar>(feedback, color,
