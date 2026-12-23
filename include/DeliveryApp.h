@@ -67,6 +67,11 @@ public:
     }
     const FigureCollection& figures() const { return figures_; }
     void configureRatings(std::string ratingsPath);
+    /// @brief Sets the folder for saved receipts; empty (the default) turns saving off.
+    void configureReceipts(std::string receiptsDir) { receiptsDir_ = std::move(receiptsDir); }
+    /// @brief Saves the receipt on screen as a text file and returns its path.
+    /// Throws std::runtime_error if saving is off or the file cannot be written.
+    std::string saveReceipt() const;
     ItemRatingStore& ratings() { return ratings_; }
     const ItemRatingStore& ratings() const { return ratings_; }
     const std::string& ratingsPath() const { return ratingsPath_; }
@@ -155,6 +160,7 @@ private:
     std::string draftCartPath_;
     std::string salesReportPath_ = "data/runtime/sales_report.csv";
     std::string ratingsPath_;
+    std::string receiptsDir_;
     ItemRatingStore ratings_;
     int rateRestaurantId_ = 0;
     std::string rateRestaurantName_;

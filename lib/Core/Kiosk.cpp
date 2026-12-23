@@ -10,6 +10,7 @@
 #include <optional>
 #include <iomanip>
 #include <random>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <thread>
@@ -159,8 +160,15 @@ bool Kiosk::handle(const std::string& line) {
             } else {
                 app_.setMessage("There are no dishes to rate.", Style::Warning);
             }
+        } else if (single && command == "save") {
+            try {
+                app_.setMessage("Receipt saved to " + app_.saveReceipt() + ".", Style::Success);
+            } catch (const std::exception& e) {
+                app_.setMessage(e.what(), Style::Error);
+            }
         } else {
-            app_.setMessage("Type rate to rate dishes, or press Enter to return to restaurants.", Style::Warning);
+            app_.setMessage("Type rate to rate dishes, save to save this receipt, or press Enter to return to restaurants.",
+                            Style::Warning);
         }
     } else if (app_.page() == DeliveryApp::Page::Rate) {
         if (single && command == "b") {
@@ -651,14 +659,17 @@ void Kiosk::reorderByCode(const std::string& code) {
     const CartRestoreResult restored = app_.restoreCartItems(record->lines);
     app_.menuList().firstPage();
     app_.showPage(DeliveryApp::Page::Menu);
+    std::vector<std::string> loadedCodes;
+    for (const auto& line : app_.session().cart().lines()) loadedCodes.push_back(line.code);
+    const std::string reminder = lowRatingReminder(loadedCodes);
     if (restored.skippedReasons.empty()) {
         app_.setMessage("Loaded order " + record->code +
-                            " into your cart. Continue ordering or type pay.",
-                        Style::Success);
+                            " into your cart. Continue ordering or type pay." + reminder,
+                        reminder.empty() ? Style::Success : Style::Warning);
     } else {
         app_.setMessage("Loaded " + std::to_string(restored.restoredLines) +
                             " lines from order " + record->code +
-                            "; skipped: " + join(restored.skippedReasons, "; ") + ".",
+                            "; skipped: " + join(restored.skippedReasons, "; ") + "." + reminder,
                         Style::Warning);
     }
 }
@@ -1174,6 +1185,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
             return;
         }
         std::vector<std::string> added;
+        std::vector<std::string> addedCodes;
         std::vector<std::string> problems;
         for (const auto& prev : last->lines) {
             const MenuItem* item = session.menu().find(prev.code);
@@ -1186,6 +1198,7 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
                 std::string entry = std::to_string(prev.quantity) + ui::kTimes + item->name;
                 if (!prev.note.empty()) entry += " (#" + prev.note + ")";
                 added.push_back(std::move(entry));
+                addedCodes.push_back(item->code);
             } catch (const std::invalid_argument& e) {
                 problems.push_back(std::string(e.what()) + ".");
             }
@@ -1194,10 +1207,12 @@ void Kiosk::handleMenuCommand(const std::string& line, const std::string& comman
         const std::string additions = added.empty()
             ? ""
             : "Added last order (" + last->code + "): " + join(added, ", ") + ".";
+        const std::string reminder = lowRatingReminder(addedCodes);
         if (problems.empty() && !added.empty()) {
-            app_.setMessage(additions, Style::Success);
+            app_.setMessage(additions + reminder, reminder.empty() ? Style::Success : Style::Warning);
         } else if (!problems.empty()) {
-            app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
+            app_.setMessage(added.empty() ? join(problems, " ")
+                                          : additions + " " + join(problems, " ") + reminder,
                             added.empty() ? Style::Error : Style::Warning);
         } else {
             app_.setMessage("No previous order at this restaurant yet.", Style::Error);
@@ -1373,10 +1388,25 @@ void Kiosk::recommendCombo(const std::string& line) {
     }
 }
 
+std::string Kiosk::lowRatingReminder(const std::vector<std::string>& codes) const {
+    const OrderSession& session = app_.session();
+    std::string reminder;
+    for (const auto& code : std::set<std::string>(codes.begin(), codes.end())) {
+        const auto rating = app_.ratings().find(session.restaurant().id, code);
+        const MenuItem* item = session.menu().find(code);
+        if (!item || !rating || rating->score > 2) continue;
+        reminder += " Reminder: you rated " + item->name + " [" + ItemRatingStore::badge(rating->score) + "]";
+        if (!rating->note.empty()) reminder += " (" + rating->note + ")";
+        reminder += ".";
+    }
+    return reminder;
+}
+
 void Kiosk::addOrderLine(const std::string& line) {
     OrderSession& session = app_.session();
     const OrderParseResult parsed = parseOrderCode(line);
     std::vector<std::string> added;
+    std::vector<std::string> addedCodes;
     std::vector<std::string> problems;
     for (const auto& request : parsed.requests) {
         const MenuItem* item = session.menu().find(request.code);
@@ -1390,6 +1420,7 @@ void Kiosk::addOrderLine(const std::string& line) {
         try {
             session.cart().add(*item, request.quantity, request.note, &session.menu());
             added.push_back(std::to_string(request.quantity) + ui::kTimes + item->name);
+            addedCodes.push_back(item->code);
         } catch (const std::invalid_argument& e) {
             problems.push_back(std::string(e.what()) + ".");
         }
@@ -1399,30 +1430,13 @@ void Kiosk::addOrderLine(const std::string& line) {
 
     if (!added.empty()) app_.persistDraft();
 
-    std::vector<std::string> warnings;
-    if (session.isOpen()) {
-        for (const auto& request : parsed.requests) {
-            const MenuItem* item = session.menu().find(request.code);
-            if (!item) continue;
-            if (const auto rating = app_.ratings().find(session.restaurant().id, item->code);
-                rating && rating->score <= 2) {
-                std::string warn = "Reminder: you rated " + item->name + " [" +
-                                   ItemRatingStore::badge(rating->score) + "]";
-                if (!rating->note.empty()) warn += " (" + rating->note + ")";
-                warnings.push_back(std::move(warn));
-            }
-        }
-    }
-
+    const std::string reminder = lowRatingReminder(addedCodes);
     const std::string additions = added.empty() ? "" : "Added " + join(added, ", ") + ".";
     if (problems.empty() && !added.empty()) {
-        if (!warnings.empty()) {
-            app_.setMessage(additions + " " + join(warnings, "; "), Style::Warning);
-        } else {
-            app_.setMessage(additions, Style::Success);
-        }
+        app_.setMessage(additions + reminder, reminder.empty() ? Style::Success : Style::Warning);
     } else if (!problems.empty()) {
-        app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
+        app_.setMessage(added.empty() ? join(problems, " ")
+                                      : additions + " " + join(problems, " ") + reminder,
                         added.empty() ? Style::Error : Style::Warning);
     } else {
         app_.setMessage("Type item codes to order, like A1x2 B1.", Style::Error);

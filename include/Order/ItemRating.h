@@ -26,7 +26,7 @@ public:
 
     /// Loads ratings from CSV if the file exists; silently ignores missing file or bad rows.
     void loadCsv(const std::string& path);
-    /// Writes all ratings to CSV using std::ofstream.
+    /// Writes all ratings to CSV. Throws std::runtime_error if the file cannot be written.
     void saveCsv(const std::string& path) const;
 
     /// Returns a short label indicating whether to buy again or avoid.

@@ -14,8 +14,8 @@
 namespace {
 
 // Everything the kiosk writes while it runs (orders, the unfinished cart, the
-// sales report, the figure collection, and menus with updated stock or admin
-// edits) goes here, so the shipped files under data/ never change. Delete it,
+// sales report, the figure collection, dish ratings, saved receipts, and menus
+// with updated stock or admin edits) goes here, so the shipped files under data/ never change. Delete it,
 // or start with --reset, to begin again from the shipped data.
 const std::string kRuntimeDir = "data/runtime";
 const std::string kSavedMenuDir = kRuntimeDir + "/menus";
@@ -71,7 +71,8 @@ int main(int argc, char* argv[]) {
                                  kRuntimeDir + "/sales_report.csv");
         }
         if (persist) {
-            app.configureRatings("data/item_ratings.csv");
+            app.configureRatings(kRuntimeDir + "/item_ratings.csv");
+            app.configureReceipts(kRuntimeDir + "/receipts");
         }
         Kiosk::MenuSaver saveMenu;
         if (persist) {

@@ -1,4 +1,5 @@
 #include "DeliveryApp.h"
+#include "Order/ReceiptExport.h"
 #include "Panel/Component/Title.h"
 #include "Qr/MenuQrText.h"
 #include "Qr/QrCode.h"
@@ -34,7 +35,7 @@ public:
         ui::row(out, "coupon CODE / coupons  Apply a discount code (or coupon clear)");
         ui::row(out, "u / reset cart / pay  Undo / clear cart / check out (saved to CSV)");
         ui::row(out, "y / n / b          Add rose (+$50) / skip (or Enter) / back at checkout");
-        ui::row(out, "rate               Rate each dish after checkout (saved to CSV)");
+        ui::row(out, "rate / save        On the receipt: rate each dish / save the receipt as text");
         ui::row(out, "qr / b / n / p     Phone menu / back / next or prev menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
@@ -177,16 +178,14 @@ public:
         const std::string progress = "Dish " + std::to_string(app_.rateIndex() + 1) +
                                      " / " + std::to_string(app_.rateCount());
         ui::row(out, ui::styled(progress, ui::Style::Bold, color_));
-        ui::row(out, item->code + "  " + item->name);
-        if (!item->note.empty()) {
-            ui::row(out, ui::styled("Order note: " + item->note, ui::Style::Dim, color_));
-        }
+        wrapped(out, item->code + "  " + item->name, ui::Style::Plain);
+        if (!item->note.empty()) wrapped(out, "Order note: " + item->note, ui::Style::Dim);
         if (const auto prev = app_.ratings().find(app_.rateRestaurantId(), item->code)) {
             std::string prevText = "Previous rating: [" + ItemRatingStore::badge(prev->score) + "]";
             if (!prev->note.empty()) prevText += " " + prev->note;
             const ui::Style style = prev->score >= 4 ? ui::Style::Success
                 : prev->score <= 2 ? ui::Style::Warning : ui::Style::Dim;
-            ui::row(out, ui::styled(prevText, style, color_));
+            wrapped(out, prevText, style);
         }
         ui::rule(out, ui::Rule::Middle);
         ui::row(out, "4-5 = BUY again   3 = OK   1-2 = SKIP / avoid next time");
@@ -195,6 +194,13 @@ public:
     }
 
 private:
+    /// Names and notes can be any length, and ui::row needs text that fits.
+    void wrapped(std::ostream& out, const std::string& value, ui::Style style) const {
+        for (const auto& line : ui::wrap(value, ui::kContentWidth)) {
+            ui::row(out, ui::styled(line, style, color_));
+        }
+    }
+
     const DeliveryApp& app_;
     bool color_;
 };
@@ -219,7 +225,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     receiptScreen_.addComponent(std::make_unique<Title>("Receipt", color_, &receipt_.restaurant));
     receiptScreen_.addComponent(std::make_unique<ReceiptView>(receipt_, color_));
     receiptScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
-        std::initializer_list<std::string_view>{"rate  Rate dishes    Press Enter to return to restaurants."}, "Receipt > "));
+        std::initializer_list<std::string_view>{"rate  Rate dishes    save  Save as a text file    Press Enter to return to restaurants."}, "Receipt > "));
 
     helpScreen_.addComponent(std::make_unique<Title>("Help", color_));
     helpScreen_.addComponent(std::make_unique<HelpView>(color_));
@@ -306,6 +312,12 @@ void DeliveryApp::configureCoupons(const std::string& couponsPath) {
 void DeliveryApp::configureRatings(std::string ratingsPath) {
     ratingsPath_ = std::move(ratingsPath);
     ratings_.loadCsv(ratingsPath_);
+}
+
+std::string DeliveryApp::saveReceipt() const {
+    if (receiptsDir_.empty()) throw std::runtime_error("Receipts are not saved in this mode.");
+    const std::string timestamp = history_.empty() ? "" : history_.newest().timestamp;
+    return exportReceiptToFile(receipt_, timestamp, language_, receiptsDir_);
 }
 
 bool DeliveryApp::startRatingLatest() {

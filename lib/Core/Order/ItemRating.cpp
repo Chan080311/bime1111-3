@@ -2,8 +2,10 @@
 #include "Order/OrderCode.h"
 #include "Util/Csv.h"
 
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <system_error>
 
 void ItemRatingStore::set(ItemRating rating) {
     if (rating.score < 1 || rating.score > 5) {
@@ -52,12 +54,17 @@ void ItemRatingStore::loadCsv(const std::string& path) {
 }
 
 void ItemRatingStore::saveCsv(const std::string& path) const {
+    const auto folder = std::filesystem::path(path).parent_path();
+    std::error_code ignored;  // A folder that cannot be made fails the open below.
+    if (!folder.empty()) std::filesystem::create_directories(folder, ignored);
     std::ofstream out(path, std::ios::trunc);
-    if (!out) return;
+    if (!out) throw std::runtime_error("Cannot write " + path);
     out << "restaurant_id,code,name,score,note\n";
     for (const auto& [key, r] : ratings_) {
         out << csv::joinLine({std::to_string(r.restaurantId), r.code, r.name,
                               std::to_string(r.score), r.note})
             << '\n';
     }
+    out.close();
+    if (!out) throw std::runtime_error("Cannot write " + path);
 }
