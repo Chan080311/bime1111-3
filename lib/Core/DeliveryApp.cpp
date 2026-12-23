@@ -34,6 +34,7 @@ public:
         ui::row(out, "coupon CODE / coupons  Apply a discount code (or coupon clear)");
         ui::row(out, "u / reset cart / pay  Undo / clear cart / check out (saved to CSV)");
         ui::row(out, "y / n / b          Add rose (+$50) / skip (or Enter) / back at checkout");
+        ui::row(out, "rate               Rate each dish after checkout (saved to CSV)");
         ui::row(out, "qr / b / n / p     Phone menu / back / next or prev menu page");
         ui::row(out, "combo 300 for 2    Suggest meals in budget (veg / mild optional)");
         ui::row(out, "lang en            Menu language: zh en ja ko de es th vi id");
@@ -161,6 +162,43 @@ private:
     bool color_;
 };
 
+class RateView : public Renderable {
+public:
+    RateView(const DeliveryApp& app, bool color) : app_(app), color_(color) {}
+
+    void render(std::ostream& out) const override {
+        const CartLine* item = app_.currentRateItem();
+        ui::rule(out, ui::Rule::Middle);
+        if (!item) {
+            ui::row(out, "No dishes left to rate.");
+            ui::rule(out, ui::Rule::Bottom);
+            return;
+        }
+        const std::string progress = "Dish " + std::to_string(app_.rateIndex() + 1) +
+                                     " / " + std::to_string(app_.rateCount());
+        ui::row(out, ui::styled(progress, ui::Style::Bold, color_));
+        ui::row(out, item->code + "  " + item->name);
+        if (!item->note.empty()) {
+            ui::row(out, ui::styled("Order note: " + item->note, ui::Style::Dim, color_));
+        }
+        if (const auto prev = app_.ratings().find(app_.rateRestaurantId(), item->code)) {
+            std::string prevText = "Previous rating: [" + ItemRatingStore::badge(prev->score) + "]";
+            if (!prev->note.empty()) prevText += " " + prev->note;
+            const ui::Style style = prev->score >= 4 ? ui::Style::Success
+                : prev->score <= 2 ? ui::Style::Warning : ui::Style::Dim;
+            ui::row(out, ui::styled(prevText, style, color_));
+        }
+        ui::rule(out, ui::Rule::Middle);
+        ui::row(out, "4-5 = BUY again   3 = OK   1-2 = SKIP / avoid next time");
+        ui::row(out, "Example: 5 #great broth    or    1 #too salty");
+        ui::rule(out, ui::Rule::Bottom);
+    }
+
+private:
+    const DeliveryApp& app_;
+    bool color_;
+};
+
 }  // namespace
 
 DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSize, bool color)
@@ -169,7 +207,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     restaurantPanel_ = panel.get();
     screen_.addComponent(std::move(panel));
 
-    auto menuPanel = std::make_unique<MenuPanel>(session_, feedback_, color_, pageSize_);
+    auto menuPanel = std::make_unique<MenuPanel>(session_, feedback_, color_, pageSize_, &ratings_);
     menuPanel_ = menuPanel.get();
     menuScreen_.addComponent(std::move(menuPanel));
 
@@ -181,7 +219,7 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
     receiptScreen_.addComponent(std::make_unique<Title>("Receipt", color_, &receipt_.restaurant));
     receiptScreen_.addComponent(std::make_unique<ReceiptView>(receipt_, color_));
     receiptScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
-        std::initializer_list<std::string_view>{"Press Enter to return to restaurants."}, "Receipt > "));
+        std::initializer_list<std::string_view>{"rate  Rate dishes    Press Enter to return to restaurants."}, "Receipt > "));
 
     helpScreen_.addComponent(std::make_unique<Title>("Help", color_));
     helpScreen_.addComponent(std::make_unique<HelpView>(color_));
@@ -196,6 +234,12 @@ DeliveryApp::DeliveryApp(const std::vector<Restaurant>& restaurants, int pageSiz
         std::make_unique<HistoryDetailPanel>(selectedHistoryOrder_, feedback_, color_));
     grandTotalScreen_.addComponent(std::make_unique<GrandTotalPanel>(history_, feedback_, color_));
     spinScreen_.addComponent(std::make_unique<SpinView>(*this, color_));
+
+    rateScreen_.addComponent(std::make_unique<Title>("Rate your order", color_, &rateRestaurantName_));
+    rateScreen_.addComponent(std::make_unique<RateView>(*this, color_));
+    rateScreen_.addComponent(std::make_unique<CommandBar>(feedback_, color_,
+        std::initializer_list<std::string_view>{"1..5 [#note]  Save rating    s  Skip    b  Finish"},
+        "Rate > "));
 
     auto statsView = std::make_unique<SalesStatsView>(history_, color_);
     statsView_ = statsView.get();
@@ -257,6 +301,46 @@ void DeliveryApp::configureStorage(std::string orderLogPath, std::string draftCa
 
 void DeliveryApp::configureCoupons(const std::string& couponsPath) {
     coupons_ = coupons::loadCoupons(couponsPath);
+}
+
+void DeliveryApp::configureRatings(std::string ratingsPath) {
+    ratingsPath_ = std::move(ratingsPath);
+    ratings_.loadCsv(ratingsPath_);
+}
+
+bool DeliveryApp::startRatingLatest() {
+    pendingRateItems_.clear();
+    rateIndex_ = 0;
+    rateRestaurantId_ = session_.isOpen() ? session_.restaurant().id
+        : (history_.empty() ? 0 : history_.newest().restaurant.id);
+    rateRestaurantName_ = receipt_.restaurant;
+    std::vector<std::string> seen;
+    for (const auto& line : receipt_.lines) {
+        bool exists = false;
+        for (const auto& code : seen) {
+            if (code == line.code) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            seen.push_back(line.code);
+            pendingRateItems_.push_back(line);
+        }
+    }
+    if (pendingRateItems_.empty()) return false;
+    showPage(Page::Rate);
+    return true;
+}
+
+const CartLine* DeliveryApp::currentRateItem() const {
+    if (rateIndex_ >= pendingRateItems_.size()) return nullptr;
+    return &pendingRateItems_[rateIndex_];
+}
+
+bool DeliveryApp::advanceRate() {
+    if (rateIndex_ < pendingRateItems_.size()) ++rateIndex_;
+    return rateIndex_ < pendingRateItems_.size();
 }
 
 void DeliveryApp::persistDraft() {
@@ -422,5 +506,6 @@ void DeliveryApp::render(std::ostream& out) const {
         case Page::Admin: adminScreen_.render(out); break;
         case Page::Favorites: favoritesScreen_.render(out); break;
         case Page::Figures: figuresScreen_.render(out); break;
+        case Page::Rate: rateScreen_.render(out); break;
     }
 }

@@ -153,8 +153,74 @@ bool Kiosk::handle(const std::string& line) {
             app_.session().close();
             app_.showPage(DeliveryApp::Page::Figures);
             app_.setMessage("Press Enter or type b to return to restaurants.");
+        } else if (single && command == "rate") {
+            if (app_.startRatingLatest()) {
+                app_.setMessage("Rate each dish 1-5 (optional #note), s to skip, or b to finish.");
+            } else {
+                app_.setMessage("There are no dishes to rate.", Style::Warning);
+            }
         } else {
-            app_.setMessage("Press Enter to return to restaurants.", Style::Warning);
+            app_.setMessage("Type rate to rate dishes, or press Enter to return to restaurants.", Style::Warning);
+        }
+    } else if (app_.page() == DeliveryApp::Page::Rate) {
+        if (single && command == "b") {
+            app_.session().close();
+            app_.showPage(DeliveryApp::Page::Restaurants);
+            app_.setMessage("Ratings saved. Ready for a new order.", Style::Success);
+        } else if (single && (command == "s" || command == "skip")) {
+            if (app_.advanceRate()) {
+                app_.setMessage("Skipped. Rate the next dish (1-5 [#note]) or s to skip.");
+            } else {
+                app_.session().close();
+                app_.showPage(DeliveryApp::Page::Restaurants);
+                app_.setMessage("Finished rating! Your ratings will remind you next time.", Style::Success);
+            }
+        } else {
+            const CartLine* current = app_.currentRateItem();
+            if (!current) {
+                app_.session().close();
+                app_.showPage(DeliveryApp::Page::Restaurants);
+                app_.setMessage("Finished rating!", Style::Success);
+            } else {
+                std::string note;
+                std::string head = line;
+                const std::size_t hashPos = line.find('#');
+                if (hashPos != std::string::npos) {
+                    head = line.substr(0, hashPos);
+                    note = line.substr(hashPos + 1);
+                    const std::size_t first = note.find_first_not_of(" 	");
+                    note = first == std::string::npos ? "" : note.substr(first);
+                }
+                std::istringstream hs(head);
+                std::string scoreTok, trailing;
+                hs >> scoreTok;
+                try {
+                    if (scoreTok.empty() || (hs >> trailing)) {
+                        throw std::invalid_argument("Enter 1-5 (optional #note), s to skip, or b to finish.");
+                    }
+                    const int score = integer(scoreTok, "Enter a rating from 1 to 5.");
+                    if (score < 1 || score > 5) {
+                        throw std::invalid_argument("Enter a rating from 1 to 5.");
+                    }
+                    ItemRating rating{app_.rateRestaurantId(), current->code, current->name, score, note};
+                    app_.ratings().set(rating);
+                    if (!app_.ratingsPath().empty()) {
+                        app_.ratings().saveCsv(app_.ratingsPath());
+                    }
+                    const std::string savedMsg = "Saved " + current->name + ": [" +
+                                                 ItemRatingStore::badge(score) + "]" +
+                                                 (note.empty() ? "" : " " + note) + ".";
+                    if (app_.advanceRate()) {
+                        app_.setMessage(savedMsg + " Rate next dish.", Style::Success);
+                    } else {
+                        app_.session().close();
+                        app_.showPage(DeliveryApp::Page::Restaurants);
+                        app_.setMessage(savedMsg + " All dishes rated!", Style::Success);
+                    }
+                } catch (const std::exception& e) {
+                    app_.setMessage(e.what(), Style::Error);
+                }
+            }
         }
     } else if (app_.page() == DeliveryApp::Page::Help) {
         if (command.empty() || (single && command == "b")) {
@@ -1333,9 +1399,28 @@ void Kiosk::addOrderLine(const std::string& line) {
 
     if (!added.empty()) app_.persistDraft();
 
+    std::vector<std::string> warnings;
+    if (session.isOpen()) {
+        for (const auto& request : parsed.requests) {
+            const MenuItem* item = session.menu().find(request.code);
+            if (!item) continue;
+            if (const auto rating = app_.ratings().find(session.restaurant().id, item->code);
+                rating && rating->score <= 2) {
+                std::string warn = "Reminder: you rated " + item->name + " [" +
+                                   ItemRatingStore::badge(rating->score) + "]";
+                if (!rating->note.empty()) warn += " (" + rating->note + ")";
+                warnings.push_back(std::move(warn));
+            }
+        }
+    }
+
     const std::string additions = added.empty() ? "" : "Added " + join(added, ", ") + ".";
     if (problems.empty() && !added.empty()) {
-        app_.setMessage(additions, Style::Success);
+        if (!warnings.empty()) {
+            app_.setMessage(additions + " " + join(warnings, "; "), Style::Warning);
+        } else {
+            app_.setMessage(additions, Style::Success);
+        }
     } else if (!problems.empty()) {
         app_.setMessage(added.empty() ? join(problems, " ") : additions + " " + join(problems, " "),
                         added.empty() ? Style::Error : Style::Warning);

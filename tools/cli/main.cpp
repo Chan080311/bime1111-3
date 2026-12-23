@@ -70,6 +70,9 @@ int main(int argc, char* argv[]) {
             app.configureStorage(ordersCsv, kRuntimeDir + "/draft_cart.csv",
                                  kRuntimeDir + "/sales_report.csv");
         }
+        if (persist) {
+            app.configureRatings("data/item_ratings.csv");
+        }
         Kiosk::MenuSaver saveMenu;
         if (persist) {
             saveMenu = [](int id, const Menu& menu) {
